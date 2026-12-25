@@ -1,0 +1,4 @@
+// Release builds are signed with the key that keystore.properties tells about, which is not part of the repository.
+plugins {
+    id 'com.android.application' version '8.0.2' apply false
+}

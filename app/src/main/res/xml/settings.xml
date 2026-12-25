@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <PreferenceCategory android:title="@string/typing">
+        <SwitchPreference android:key="pauses" android:title="@string/autospace" android:summary="@string/autospace_about" android:defaultValue="true" />
+        <com.nqind.eighttype.SliderPreference android:key="pause" android:title="@string/pause" android:defaultValue="250" least="50" most="500" step="10" unit="ms" />
+        <SwitchPreference android:key="peck" android:title="@string/peck" android:summary="@string/peck_about" android:defaultValue="false" />
+        <ListPreference android:key="capitals" android:title="@string/capitals" android:summary="%s" android:defaultValue="field" android:entries="@array/capitals" android:entryValues="@array/capitals_values" />
+        <SwitchPreference android:key="quotes" android:title="@string/quotes" android:defaultValue="true" />
+        <com.nqind.eighttype.SliderPreference android:key="hold" android:title="@string/hold" android:defaultValue="340" least="200" most="800" step="20" unit="ms" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/top_bar">
+        <SwitchPreference android:key="slots" android:title="@string/slots" android:summary="@string/slots_about" android:defaultValue="false" />
+        <SwitchPreference android:key="phrases" android:title="@string/phrases" android:summary="@string/phrases_about" android:defaultValue="true" />
+        <Preference android:key="words" android:title="@string/my_words" android:summary="@string/my_words_about" />
+        <SwitchPreference android:key="clipboard" android:title="@string/clipboard" android:summary="@string/clipboard_about" android:defaultValue="true" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/look">
+        <ListPreference android:key="theme" android:title="@string/theme" android:summary="%s" android:defaultValue="system" android:entries="@array/themes" android:entryValues="@array/themes_values" />
+        <ListPreference android:key="accent" android:title="@string/accent" android:summary="%s" android:defaultValue="blue" android:entries="@array/accents" android:entryValues="@array/accents_values" />
+        <com.nqind.eighttype.SliderPreference android:key="height" android:title="@string/height" android:defaultValue="170" least="100" most="220" step="5" />
+        <SwitchPreference android:key="numbers" android:title="@string/number_row" android:defaultValue="false" />
+        <SwitchPreference android:key="hints" android:title="@string/hints" android:defaultValue="true" />
+        <SwitchPreference android:key="borders" android:title="@string/borders" android:defaultValue="true" />
+        <SwitchPreference android:key="trail" android:title="@string/trail" android:defaultValue="true" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/feel">
+        <ListPreference android:key="vibration" android:title="@string/vibration" android:summary="%s" android:defaultValue="system" android:entries="@array/vibrations" android:entryValues="@array/vibrations_values" />
+        <SwitchPreference android:key="sound" android:title="@string/sound" android:defaultValue="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

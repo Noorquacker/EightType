@@ -1,0 +1,20 @@
+# Builds
+build/
+.gradle/
+.cxx/
+.idea/
+*.iml
+*.apk
+*.hprof
+hs_err_pid*
+
+# This machine
+local.properties
+
+# Signing
+keystore.properties
+*.jks
+*.keystore
+
+# Nintype taken apart: decompiled code, its word list and notes about it. NEVER commit any of it, it is not ours.
+/decomp/

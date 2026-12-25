@@ -1,0 +1,78 @@
+package com.nqind.eighttype;
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.os.Bundle;
+import android.preference.PreferenceFragment;
+import android.provider.Settings.Secure;
+import android.text.InputType;
+import android.view.View;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+/** The settings, with a field to try them: the keyboard shows changes at once. */
+public final class SettingsActivity extends Activity {
+    private Button enable, choose;
+
+    public static final class Page extends PreferenceFragment {
+        @Override
+        public void onCreate(Bundle state) {
+            super.onCreate(state);
+            getPreferenceManager().setSharedPreferencesName("settings");
+            addPreferencesFromResource(R.xml.settings);
+            findPreference("words").setIntent(new Intent(getActivity(), WordsActivity.class));
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        int margin = Math.round(16 * getResources().getDisplayMetrics().density);
+
+        enable = button(R.string.enable, () -> startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)));
+        choose = button(R.string.choose, () -> getSystemService(InputMethodManager.class).showInputMethodPicker());
+        column.addView(enable);
+        column.addView(choose);
+
+        EditText text = new EditText(this);
+        text.setHint(R.string.try_it);
+        text.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        text.setMaxLines(4);
+        LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        place.setMargins(margin, margin / 2, margin, 0);
+        column.addView(text, place);
+
+        FrameLayout page = new FrameLayout(this);
+        page.setId(R.id.page);
+        column.addView(page, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(column);
+        if (state == null) getFragmentManager().beginTransaction().replace(R.id.page, new Page()).commit();
+    }
+
+    private Button button(int label, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setOnClickListener(v -> action.run());
+        return button;
+    }
+
+    /** The two steps go away when they are done. */
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) return;
+        boolean enabled = false;
+        String id = new ComponentName(this, KeyboardService.class).flattenToShortString();
+        for (InputMethodInfo i : getSystemService(InputMethodManager.class).getEnabledInputMethodList()) enabled |= i.getId().equals(id);
+        boolean chosen = id.equals(Secure.getString(getContentResolver(), Secure.DEFAULT_INPUT_METHOD));
+        enable.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        choose.setVisibility(!enabled || chosen ? View.GONE : View.VISIBLE);
+    }
+}

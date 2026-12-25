@@ -1,0 +1,948 @@
+package com.nqind.eighttype;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.inputmethodservice.InputMethodService;
+import android.os.SystemClock;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.function.Consumer;
+import com.nqind.eighttype.engine.SwipeKeyboard;
+import com.nqind.eighttype.engine.SwipeKeyboard.BackspaceStep;
+import com.nqind.eighttype.engine.SwipeKeyboard.Rating;
+import com.nqind.eighttype.engine.SwipeKeyboard.Shift;
+import com.nqind.eighttype.engine.SwipeKeyboard.Suggestion;
+
+/**
+ * Letters go to the engine. The word they make so far is the composing text of the field, until the space bar, a
+ * punctuation mark or a pause ends it.
+ */
+public final class KeyboardService extends InputMethodService
+        implements KeyboardView.Listener, EmojiPanel.Listener, EditPanel.Listener, SharedPreferences.OnSharedPreferenceChangeListener {
+    private static final int CONTEXT = 200, SHOWN = 6;
+    private static final double RESTORABLE = 8;  // seconds
+    private static final int NONE = -1;
+    private static final String PUNCTUATION = "?!'\"-:;@";  // on the period key
+
+    private SwipeKeyboard incognito, keyboard;  // the latter is the former or that of Learned
+    private int[] letters;
+    private float[] bounds;
+    private float width;
+
+    private Settings settings;
+    private Colors colors;
+    private Clips clips;
+    private Emoji emoji;
+    private View column;  // what is visible
+    private TopBar bar;
+    private ImageView peckButton;
+    private FrameLayout area;  // of the keys, or a panel in front of them
+    private KeyboardView keys;
+    private View panel;
+
+    private String before = "";  // the cursor, without the word being typed
+    private Suggestion[] typed = {};  // what the strokes may stand for
+    private Suggestion[] offered = {};  // for the last word
+    private String lastWord = "";  // if the cursor is behind it, maybe with a space in between
+    private String touchedBefore = "", touchedAfter = "";  // the parts of the word that the cursor was put on
+    private boolean strokesChanged, spaceWaiting, plain, secret;
+    private int quote = NONE;  // the finger that may type an apostrophe outside of a word
+    private float quoteX, quoteY;
+    private double now;
+    private double wordEnds = Double.MAX_VALUE;  // when the next touch will belong to another word
+    private boolean capitals;  // at the start of sentences
+    private boolean pecking;  // letters are taken as they are tapped, without corrections
+    private boolean capitalNext;  // in the middle of a word that is pecked
+    private String asked = "";  // the word that the bar is about
+    private int lastPointer = NONE, choosing = NONE;  // the finger that is held down
+    private String[] choices;
+    private int chosen;
+    private String symbol;  // on the key that is held, null for a letter
+
+    private static final class Deleted {
+        final String text;
+        final double time;
+
+        Deleted(String text, double time) {
+            this.text = text;
+            this.time = time;
+        }
+    }
+
+    private final ArrayDeque<Deleted> deleted = new ArrayDeque<>();
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        keyboard = Learned.keyboard(this);
+        clips = new Clips(this);
+        readSettings();
+        Settings.preferences(this).registerOnSharedPreferenceChangeListener(this);
+    }
+
+    @Override
+    public void onDestroy() {
+        Settings.preferences(this).unregisterOnSharedPreferenceChangeListener(this);
+        clips.setOn(false);
+        super.onDestroy();  // calls onFinishInputView() if the keyboard is shown, which needs the engine
+        if (incognito != null) incognito.close();
+    }
+
+    // Settings
+
+    private void readSettings() {
+        settings = new Settings(this);
+        colors = new Colors(this, settings);
+        clips.setOn(settings.clipboard);
+    }
+
+    /** Shows at once what is changed in the settings. */
+    @Override
+    public void onSharedPreferenceChanged(SharedPreferences all, String name) {
+        finishWord();
+        readSettings();
+        if (keys == null) return;
+        if (!Settings.PECK.equals(name) && !Settings.AUTOSPACE.equals(name)) setInputView(onCreateInputView());
+        if (isInputViewShown()) start(getCurrentInputEditorInfo());
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration configuration) {
+        colors = new Colors(this, settings);
+        super.onConfigurationChanged(configuration);
+    }
+
+    @Override
+    public boolean onEvaluateFullscreenMode() {
+        return false;
+    }
+
+    @Override
+    public View onCreateInputView() {
+        bar = new TopBar(this, colors);
+        bar.addButton(R.drawable.menu, R.string.menu, true, () -> togglePanel(TilePanel.class));
+        peckButton = bar.addButton(R.drawable.peck, R.string.peck, false, this::switchPecking);
+        keys = new KeyboardView(this, this, settings, colors, new Feedback(this, settings));
+        area = new FrameLayout(this);
+        area.setClipChildren(false);
+        area.addView(keys);
+        panel = null;
+
+        LinearLayout visible = new LinearLayout(this);
+        visible.setOrientation(LinearLayout.VERTICAL);
+        visible.setBackgroundColor(colors.background);
+        visible.setClipChildren(false);
+        visible.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(TopBar.HEIGHT)));
+        visible.addView(area);
+        column = visible;
+        // The choices of a long press reach above it.
+        FrameLayout root = new FrameLayout(this);
+        root.setClipChildren(false);
+        FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        place.topMargin = Math.round(2 * settings.rowHeight(getResources().getDisplayMetrics()));
+        root.addView(column, place);
+        return root;
+    }
+
+    @Override
+    public void onComputeInsets(Insets insets) {
+        super.onComputeInsets(insets);
+        if (column == null || !isInputViewShown()) return;
+        int[] at = new int[2];
+        column.getLocationInWindow(at);
+        insets.contentTopInsets = insets.visibleTopInsets = at[1];
+        insets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE;
+    }
+
+    private int dp(float size) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, size, getResources().getDisplayMetrics()));
+    }
+
+    @Override
+    public void onStartInputView(EditorInfo info, boolean restarting) {
+        super.onStartInputView(info, restarting);
+        start(info);
+    }
+
+    private void start(EditorInfo info) {
+        now = System.currentTimeMillis() / 1000.0;
+        int type = info.inputType & InputType.TYPE_MASK_CLASS, variation = info.inputType & InputType.TYPE_MASK_VARIATION;
+        boolean text = type == InputType.TYPE_CLASS_TEXT;
+        // Nothing here is made of words.
+        plain = text && (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_URI
+                || variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS);
+        useKeyboard((info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0);
+        endChoices();
+        closePanel();
+        pecking = settings.peck;
+        boolean wanted = (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)) != 0;
+        capitals = settings.capitals.equals("always") || settings.capitals.equals("field") && wanted;
+        keyboard.setWriting(capitals, settings.curlyQuotes);
+        int action = info.imeOptions & EditorInfo.IME_MASK_ACTION;
+        boolean newLine = action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
+        CharSequence label = info.actionLabel != null ? info.actionLabel : getTextForImeAction(action);
+        keys.setEnter(newLine ? R.drawable.enter : action == EditorInfo.IME_ACTION_SEARCH ? R.drawable.search : action == EditorInfo.IME_ACTION_SEND ? R.drawable.send : 0, label);
+        keys.showSymbols(!text && type != InputType.TYPE_NULL);
+        startOver();
+    }
+
+    /** What is typed in secret must not be remembered, so it goes to a keyboard of its own. */
+    private void useKeyboard(boolean privately) {
+        secret |= privately;
+        if (secret && incognito == null) incognito = Learned.privateKeyboard(this);
+        keyboard = secret ? incognito : Learned.keyboard(this);
+        if (letters != null) keyboard.setLayout(letters, bounds, width);
+        keyboard.setPauses(settings.autospace, settings.pause);
+        keyboard.setWriting(capitals, settings.curlyQuotes);
+    }
+
+    @Override
+    public void onFinishInputView(boolean finishing) {
+        super.onFinishInputView(finishing);
+        finishWord();
+        keys.rest();
+        secret = false;
+        if (incognito != null) {
+            incognito.close();
+            incognito = null;
+            keyboard = Learned.keyboard(this);
+        }
+        Learned.save(this);
+    }
+
+    @Override
+    public void onUpdateSelection(int oldStart, int oldEnd, int start, int end, int composingStart, int composingEnd) {
+        super.onUpdateSelection(oldStart, oldEnd, start, end, composingStart, composingEnd);
+        // This is late, so what the field says now is compared, not what it said then.
+        InputConnection field = getCurrentInputConnection();
+        CharSequence text = field == null ? null : field.getTextBeforeCursor(CONTEXT, 0);
+        if (text == null || text.toString().endsWith(tail(before + composing(), 20)) && (text.length() > 0 || before.isEmpty())) return;
+        startOver();
+    }
+
+    /** The cursor is somewhere else. */
+    private void startOver() {
+        keyboard.clear();
+        typed = offered = new Suggestion[0];
+        lastWord = asked = "";
+        deleted.clear();
+        capitalNext = false;
+        spaceWaiting = strokesChanged = false;
+        InputConnection field = getCurrentInputConnection();
+        if (field != null) field.finishComposingText();
+        CharSequence text = field == null || plain ? null : field.getTextBeforeCursor(CONTEXT, 0);
+        before = text == null ? "" : text.toString();
+        keyboard.setTextBefore(before, now);
+        if (plain) keyboard.setShift(Shift.NONE);  // a password is no sentence
+        keyboard.resetSpacing();
+        CharSequence rest = field == null || plain ? null : field.getTextAfterCursor(CONTEXT, 0);
+        String after = rest == null ? "" : rest.toString();
+        int end = 0;
+        while (end < after.length() && isPartOfWord(after.charAt(end))) ++end;
+        touchedBefore = before.substring(startOfWord(before));
+        touchedAfter = after.substring(0, end);
+        show();
+    }
+
+    private static int startOfWord(String text) {
+        int start = text.length();
+        while (start > 0 && isPartOfWord(text.charAt(start - 1))) --start;
+        return start;
+    }
+
+    private static String tail(String text, int length) {
+        return text.substring(Math.max(text.length() - length, 0));
+    }
+
+    // The text. `before` changes before the field does, which may answer with onUpdateSelection at once.
+
+    private String composing() {
+        return typed.length == 0 ? "" : (keyboard.needsSpace(before, typed[0].text) ? " " : "") + typed[0].text;
+    }
+
+    private void apply(SwipeKeyboard.Edit edit) {
+        InputConnection field = getCurrentInputConnection();
+        if (field == null) return;
+        before = tail(before.substring(0, before.length() - edit.remove) + edit.insert, CONTEXT);
+        field.beginBatchEdit();
+        if (edit.remove > 0) field.deleteSurroundingText(edit.remove, 0);
+        field.commitText(edit.insert, 1);
+        field.endBatchEdit();
+    }
+
+    /** Removes the end of the text before the cursor. */
+    private void remove(int length) {
+        if (length == 0) return;
+        deleted.addLast(new Deleted(before.substring(before.length() - length), now));
+        before = before.substring(0, before.length() - length);
+        keyboard.resetSpacing();
+        InputConnection field = getCurrentInputConnection();
+        if (field != null) field.deleteSurroundingText(length, 0);
+    }
+
+    // Words
+
+    private void update() {
+        Suggestion[] all = keyboard.suggestions(SHOWN, now);
+        // What is tapped after John' is an ending, and no word that could be misspelled.
+        if (afterApostrophe()) for (Suggestion s : all) if (s.literal) all = new Suggestion[] {s};
+        show(all);
+    }
+
+    private void show(Suggestion[] suggestions) {
+        typed = suggestions;
+        InputConnection field = getCurrentInputConnection();
+        if (field != null) field.setComposingText(composing(), 1);
+        show();
+    }
+
+    private void finishWord() {
+        if (typed.length > 0) choose(typed[0].text);
+    }
+
+    private boolean afterApostrophe() {
+        int at = before.length() - 1;
+        return at > 0 && "'\u2019".indexOf(before.charAt(at)) >= 0 && Character.isLetter(before.charAt(at - 1));
+    }
+
+    private void choose(String text) {
+        offered = typed;
+        typed = new Suggestion[0];
+        touchedBefore = touchedAfter = "";
+        boolean ending = afterApostrophe();
+        apply(keyboard.insertWord(before, text));  // takes the place of the composing text
+        if (ending) {  // nothing to learn from
+            keyboard.clear();
+            keyboard.setTextBefore(before, now);
+        } else {
+            keyboard.commit(text, now);
+        }
+        lastWord = ending ? "" : text;
+        deleted.clear();
+        show();
+    }
+
+    private void chooseInstead(String text) {
+        InputConnection field = getCurrentInputConnection();
+        String space = before.endsWith(" ") ? " " : "";
+        if (field == null || !before.endsWith(lastWord + space)) return;
+        int length = lastWord.length() + space.length();
+        before = before.substring(0, before.length() - length) + text + space;
+        keyboard.replaceLast(text, now);
+        lastWord = text;
+        field.beginBatchEdit();
+        field.deleteSurroundingText(length, 0);
+        field.commitText(text + space, 1);
+        field.endBatchEdit();
+        show();
+    }
+
+    private void changeTouched(String text) {
+        InputConnection field = getCurrentInputConnection();
+        if (field == null) return;
+        int start = touchedBefore.length(), end = touchedAfter.length();
+        keyboard.replace(touchedBefore + touchedAfter, text, now);
+        touchedBefore = text;
+        touchedAfter = "";
+        before = before.substring(0, before.length() - start);
+        String insert = keyboard.insertWord(before, text).insert;  // the next word gets a space
+        before = tail(before + insert, CONTEXT);
+        keyboard.setTextBefore(before, now);
+        field.beginBatchEdit();
+        field.deleteSurroundingText(start, end);
+        field.commitText(insert, 1);
+        field.endBatchEdit();
+        show();
+    }
+
+    private void show() {
+        if (keys == null) return;
+        keys.setShift(pecking && typed.length > 0 && keyboard.shift() == Shift.NEXT ? Shift.NONE : keyboard.shift());
+        bar.setOn(peckButton, pecking);
+        bar.clear();
+        if (plain) return;
+        if (!asked.isEmpty()) {
+            showWord();
+        } else if (settings.slots) {
+            showSlots();
+        } else if (typed.length > 0) {
+            for (Suggestion s : typed) offer(s.text, true, () -> choose(s.text));
+            for (String s : keyboard.completions(3, now)) offer(s, false, () -> choose(s));
+        } else {
+            if (!lastWord.isEmpty()) {
+                String last = lastWord.substring(lastWord.lastIndexOf(' ') + 1);
+                offer(last, true, () -> ask(last));
+                for (Suggestion s : offered) if (!s.text.equals(lastWord)) offer(s.text, false, () -> chooseInstead(s.text));
+            } else {
+                String touched = touchedBefore + touchedAfter;
+                for (String s : keyboard.suggestionsFor(touched)) if (!s.equals(touched)) offer(s, false, () -> changeTouched(s));
+            }
+            if (settings.phrases) for (String s : keyboard.nextPhrases(3)) offer(s + " …", true, () -> choose(s));
+        }
+    }
+
+    /** Like the original: another word, the word, and one that it may become. */
+    private void showSlots() {
+        if (typed.length > 0) {
+            String[] longer = keyboard.completions(1, now);
+            slot(typed.length > 1 ? typed[1].text : "", false, this::choose);
+            slot(typed[0].text, true, this::choose);
+            slot(longer.length > 0 ? longer[0] : typed.length > 2 ? typed[2].text : "", false, this::choose);
+            return;
+        }
+        String[] others = {"", ""};
+        int found = 0;
+        for (Suggestion s : offered) if (found < 2 && !lastWord.isEmpty() && !s.text.equals(lastWord)) others[found++] = s.text;
+        if (!lastWord.isEmpty()) {
+            slot(others[0], false, this::chooseInstead);
+            slot(lastWord.substring(lastWord.lastIndexOf(' ') + 1), true, this::ask);
+            slot(others[1], false, this::chooseInstead);
+        } else if (settings.phrases) {
+            String[] next = keyboard.nextPhrases(3);
+            for (int i : new int[] {1, 0, 2}) slot(i < next.length ? next[i] : "", i == 0, this::choose);
+        }
+    }
+
+    private void slot(String text, boolean strong, Consumer<String> action) {
+        bar.addSlot(text, strong, () -> tapped(() -> action.accept(text)), text.isEmpty() || text.contains(" ") ? null : () -> ask(text));
+    }
+
+    /** Tapped, it is taken; held, it can be rated. */
+    private void offer(String text, boolean strong, Runnable action) {
+        bar.add(text, strong, () -> tapped(action), text.contains(" ") ? null : () -> ask(text));
+    }
+
+    private void tapped(Runnable action) {
+        now = System.currentTimeMillis() / 1000.0;
+        action.run();
+    }
+
+    // What to do with a word
+
+    private void ask(String word) {
+        asked = word;
+        show();
+    }
+
+    private void showWord() {
+        bar.add("‹ " + asked + ": " + about(this, keyboard.wordStatus(asked)), true, () -> ask(""), null);
+        rating("▲", Rating.UP, asked);
+        rating("▼", Rating.DOWN, asked);
+        rating(getString(R.string.favorite), Rating.FAVORITE, asked);
+        rating(getString(R.string.exile), Rating.NEVER_SUGGEST, asked);
+        String lower = asked.toLowerCase(), upper = asked.toUpperCase();
+        for (String s : new String[] {lower, upper.substring(0, 1) + lower.substring(1), upper}) rating(getString(R.string.learn, s), Rating.LEARN, s);
+    }
+
+    static String about(Context context, SwipeKeyboard.WordStatus status) {
+        return !status.known ? context.getString(R.string.unknown) : status.points > 0 ? context.getString(R.string.on_probation, status.points)
+                : status.score == 0 ? context.getString(R.string.exiled) : context.getString(R.string.rated, Math.round(100 * status.score));
+    }
+
+    private void rating(String label, Rating rating, String word) {
+        bar.add(label, true, () -> {
+            keyboard.rateWord(rating, word);
+            show();
+        }, null);
+    }
+
+    // Panels
+
+    private void openPanel(View view) {
+        finishWord();
+        closePanel();
+        ask("");
+        panel = view;
+        area.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, keys.getHeight()));
+        keys.setVisibility(View.INVISIBLE);
+    }
+
+    private void closePanel() {
+        if (panel != null) area.removeView(panel);
+        panel = null;
+        keys.setVisibility(View.VISIBLE);
+    }
+
+    private void togglePanel(Class<? extends View> type) {
+        if (type.isInstance(panel)) {
+            closePanel();
+            return;
+        }
+        if (type == EmojiPanel.class) {
+            if (emoji == null) emoji = new Emoji(this);
+            openPanel(new EmojiPanel(this, colors, emoji, this));
+        } else if (type == ClipPanel.class) {
+            openPanel(new ClipPanel(this, colors, clips, this::insert));
+        } else if (type == EditPanel.class) {
+            openPanel(new EditPanel(this, colors, this));
+        } else {
+            openPanel(tiles());
+        }
+    }
+
+    private TilePanel tiles() {
+        TilePanel tiles = new TilePanel(this, colors);
+        tiles.add(R.drawable.autospace, R.string.autospace, settings.autospace, () -> Settings.set(this, Settings.AUTOSPACE, !settings.autospace));
+        tiles.add(R.drawable.peck, R.string.peck_button, pecking, () -> {
+            closePanel();
+            switchPecking();
+        });
+        tiles.add(R.drawable.emoji, R.string.emoji, false, () -> togglePanel(EmojiPanel.class));
+        tiles.add(R.drawable.clipboard, R.string.clipboard, false, () -> togglePanel(ClipPanel.class));
+        tiles.add(R.drawable.edit, R.string.edit, false, () -> togglePanel(EditPanel.class));
+        tiles.add(R.drawable.private_mode, R.string.private_mode, secret, () -> {
+            closePanel();
+            switchPrivate();
+        });
+        tiles.add(R.drawable.words, R.string.my_words, false, () -> open(WordsActivity.class));
+        tiles.add(R.drawable.settings, R.string.settings, false, () -> open(SettingsActivity.class));
+        tiles.add(R.drawable.keyboard, R.string.other_keyboard, false, () -> getSystemService(InputMethodManager.class).showInputMethodPicker());
+        return tiles;
+    }
+
+    private void open(Class<?> activity) {
+        closePanel();
+        startActivity(new Intent(this, activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    private void switchPrivate() {
+        finishWord();
+        secret = !secret;
+        useKeyboard(false);
+        startOver();
+        goOn();
+    }
+
+    /** After a change of how words are typed: the next one still gets its space. */
+    private void goOn() {
+        if (settings.autospace && !before.isEmpty() && Character.isLetterOrDigit(before.charAt(before.length() - 1))) keyboard.expectSpace();
+    }
+
+    /** Any text that is not typed. */
+    private void insert(String text) {
+        now = System.currentTimeMillis() / 1000.0;
+        apply(new SwipeKeyboard.Edit(0, text));
+        keyboard.resetSpacing();
+        keyboard.setTextBefore(before, now);
+        lastWord = "";
+        show();
+    }
+
+    @Override
+    public void onEmoji(String text) {
+        // Like a word of its own, but several belong together.
+        char last = before.isEmpty() ? ' ' : before.charAt(before.length() - 1);
+        boolean apart = settings.autospace && !plain && (Character.isLetterOrDigit(last) || ".,!?".indexOf(last) >= 0);
+        insert(apart ? " " + text : text);
+        if (settings.autospace) keyboard.expectSpace();
+    }
+
+    @Override
+    public void onEmojiBackspace() {
+        now = System.currentTimeMillis() / 1000.0;
+        delete(false);
+    }
+
+    @Override
+    public void onEmojiDone() {
+        closePanel();
+    }
+
+    @Override
+    public void onEditKey(int code, int meta) {
+        InputConnection field = getCurrentInputConnection();
+        if (field == null) return;
+        long time = SystemClock.uptimeMillis();
+        for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
+            field.sendKeyEvent(new KeyEvent(time, time, action, code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                    KeyEvent.FLAG_SOFT_KEYBOARD | KeyEvent.FLAG_KEEP_TOUCH_MODE));
+        }
+    }
+
+    @Override
+    public void onEditAction(int action) {
+        InputConnection field = getCurrentInputConnection();
+        if (field != null) field.performContextMenuAction(action);
+    }
+
+    // Keys
+
+    @Override
+    public void onLayout(int[] letters, float[] bounds, float width) {
+        this.letters = letters;
+        this.bounds = bounds;
+        this.width = width;
+        keyboard.setLayout(letters, bounds, width);
+    }
+
+    @Override
+    public void onLetters(KeyboardView.Action action, int pointer, float x, float y, double time) {
+        now = time;
+        if (pointer == choosing && action != KeyboardView.Action.DOWN) {
+            if (action == KeyboardView.Action.MOVE) keys.choose(chosen = keyboard.moveChoice(x, y));
+            else choose(pointer, action == KeyboardView.Action.UP);
+            return;
+        }
+        if (action == KeyboardView.Action.DOWN) {
+            lastPointer = pointer;
+            symbol = null;
+        }
+        if (!asked.isEmpty()) ask("");
+        if (plain || pecking) {
+            // The engine only gets to know where the finger is, for long presses, and never that it was lifted.
+            if (action == KeyboardView.Action.DOWN) keyboard.down(pointer, x, y, time);
+            else if (action == KeyboardView.Action.MOVE) keyboard.move(pointer, x, y, time);
+            else keyboard.cancel(pointer);
+            if (action == KeyboardView.Action.UP) typePlain(x, y);
+            if (spaceWaiting && !keyboard.isTouching()) space();
+            return;
+        }
+        switch (action) {
+            case DOWN:
+                if (settings.autospace && keyboard.startsNewWord(x, y, time)) {
+                    finishWord();
+                } else if (settings.autospace && keyboard.firstWordDone(x, y, time)) {
+                    update();
+                    finishWord();
+                    update();
+                }
+                quote = keys.letterOf(pointer) == '\'' && typed.length == 0 && !keyboard.isTouching() ? pointer : NONE;
+                quoteX = x;
+                quoteY = y;
+                keyboard.down(pointer, x, y, time);
+                break;
+            case MOVE:
+                keyboard.move(pointer, x, y, time);
+                break;
+            case UP:
+                if (pointer == quote && typed.length == 0 && Math.hypot(x - quoteX, y - quoteY) < width * 0.04f) {
+                    keyboard.cancel(pointer);
+                    if (!keyboard.isTouching()) {
+                        typeSymbol("'");
+                        return;
+                    }
+                }
+                keyboard.up(pointer, x, y, time);
+                if (settings.autospace && keyboard.startedNewWord()) finishWord();
+                strokesChanged = true;
+                break;
+            case CANCEL:
+                keyboard.cancel(pointer);
+                break;
+        }
+        strokesDone();
+    }
+
+    @Override
+    public void onSymbol(KeyboardView.Action action, int pointer, String text, float x, float y, double time) {
+        now = time;
+        if (pointer == choosing && action != KeyboardView.Action.DOWN) {
+            onLetters(action, pointer, x, y, time);
+            return;
+        }
+        // As above, the engine only measures how long it is held.
+        if (action == KeyboardView.Action.DOWN) {
+            lastPointer = pointer;
+            symbol = text;
+            keyboard.down(pointer, x, y, time);
+        } else if (action == KeyboardView.Action.MOVE) {
+            keyboard.move(pointer, x, y, time);
+        } else {
+            keyboard.cancel(pointer);
+            if (action == KeyboardView.Action.UP) typeSymbol(text);
+        }
+    }
+
+    private void strokesDone() {
+        // While other fingers are still down, there is more to come.
+        if (strokesChanged && !keyboard.isTouching()) {
+            strokesChanged = false;
+            update();
+            float needed = keyboard.pauseNeeded();
+            wordEnds = needed < 0 ? Double.MAX_VALUE : now + needed;
+            if (spaceWaiting) space();
+        }
+    }
+
+    // Long press
+
+    private void startChoices() {
+        String own = symbol != null ? symbol : String.valueOf(keys.letterOf(lastPointer));
+        int column = "qwertyuiop".indexOf(own);
+        String above = own.equals(".") ? PUNCTUATION : column >= 0 && !settings.numberRow ? SwipeKeyboard.topRowSymbols(column) : "";
+        String[] all = keyboard.startChoices(lastPointer, own.charAt(0), above);
+        if (all.length < 2) return;  // nothing else than the key itself
+        choices = all;
+        choosing = lastPointer;
+        chosen = Arrays.asList(choices).indexOf(own);
+        keys.choose(chosen);
+        keys.showChoices(choices, keyboard.choiceBounds());
+    }
+
+    private void endChoices() {
+        if (choosing != NONE) keyboard.cancel(choosing);
+        choosing = NONE;
+        keys.showChoices(null, null);
+    }
+
+    private void choose(int pointer, boolean meant) {
+        String choice = meant && chosen >= 0 ? choices[chosen] : "";
+        String rest = choice;  // what the engine does not type
+        if (choice.isEmpty() || plain || pecking || symbol != null) keyboard.cancel(pointer);
+        else rest = keyboard.finishChoice(pointer, now);
+        endChoices();
+        if (rest.isEmpty()) {
+            strokesChanged |= !choice.isEmpty();
+            strokesDone();
+        } else if (Character.isLetter(rest.charAt(0))) {
+            typePlain(rest.charAt(0));
+        } else {
+            typeSymbol(rest);
+        }
+    }
+
+    private void typePlain(char letter) {
+        if (pecking && !plain) {
+            peck(letter);
+            return;
+        }
+        getCurrentInputConnection().commitText(String.valueOf(keyboard.shift() == Shift.NONE ? letter : Character.toUpperCase(letter)), 1);
+        if (keyboard.shift() == Shift.NEXT) keyboard.setShift(Shift.NONE);
+        show();
+    }
+
+    // Pecking. The word is composed like any other, but the engine does not hear of it before it is done.
+
+    private void switchPecking() {
+        capitalNext = false;
+        Settings.set(this, Settings.PECK, !pecking);  // and then onSharedPreferenceChanged()
+        goOn();
+    }
+
+    private void peck(char letter) {
+        String word = typed.length > 0 ? typed[0].text : "";
+        boolean capital = capitalNext || keyboard.shift() == Shift.LOCK || word.isEmpty() && keyboard.shift() == Shift.NEXT;
+        capitalNext = false;
+        showPecked(word + (letter == '\'' && settings.curlyQuotes ? '\u2019' : capital ? Character.toUpperCase(letter) : letter));
+    }
+
+    private void showPecked(String word) {
+        wordEnds = Double.MAX_VALUE;
+        show(word.isEmpty() ? new Suggestion[0] : new Suggestion[] {new Suggestion(word, 0, true)});
+    }
+
+    private void typePlain(float x, float y) {
+        for (int i = 0; i < letters.length; ++i) {
+            if (letters[i] <= ' ' || x < bounds[4 * i] || y < bounds[4 * i + 1] || x >= bounds[4 * i + 2] || y >= bounds[4 * i + 3]) continue;
+            typePlain((char) letters[i]);
+            return;
+        }
+    }
+
+    private void space() {
+        spaceWaiting = false;
+        finishWord();
+        apply(keyboard.insertSpace(before, now));
+        if (before.endsWith(". ")) endSentence('.');
+    }
+
+    private void typeSymbol(String text) {
+        if (plain) {
+            getCurrentInputConnection().commitText(text, 1);
+            return;
+        }
+        asked = "";
+        finishWord();
+        apply(keyboard.insertCharacter(before, text));
+        if (".?!".contains(text)) {
+            endSentence(text.charAt(0));
+        } else {
+            lastWord = "";
+            show();
+        }
+    }
+
+    private void endSentence(char mark) {
+        keyboard.endSentence(mark, now);
+        lastWord = "";
+        show();
+    }
+
+    @Override
+    public void onKey(KeyboardView.Key key, String text, double time) {
+        now = time;
+        asked = "";
+        switch (key) {
+            case SHIFT:
+                if (pecking && typed.length > 0 && keyboard.shift() != Shift.LOCK) {
+                    capitalNext = !capitalNext;
+                    keys.setShift(capitalNext ? Shift.NEXT : Shift.NONE);
+                    break;
+                }
+                keyboard.setShift(Shift.values()[(keyboard.shift().ordinal() + 1) % Shift.values().length]);
+                if (typed.length > 0 && !pecking) update();
+                show();
+                break;
+            case SYMBOLS:
+                finishWord();
+                keys.showSymbols(!keys.showsSymbols());
+                break;
+            case SPACE:
+                if (plain) getCurrentInputConnection().commitText(" ", 1);
+                else if (keyboard.isTouching()) spaceWaiting = true;
+                else space();
+                break;
+            case ENTER:
+                finishWord();
+                if (!sendDefaultEditorAction(true)) {
+                    before += "\n";
+                    getCurrentInputConnection().commitText("\n", 1);
+                    keyboard.resetSpacing();
+                    keyboard.setTextBefore(before, now);
+                    lastWord = "";
+                    show();
+                }
+                break;
+            case MORE:
+                keys.showMore();
+                break;
+            case EMOJI:
+                togglePanel(EmojiPanel.class);
+                break;
+            case TEXT:
+                break;  // onSymbol
+            case BACKSPACE:
+                break;  // onBackspace
+        }
+    }
+
+    @Override
+    public void onCursor(KeyboardView.Action action, float x, float y, float keyWidth, float keyHeight) {
+        if (action == KeyboardView.Action.DOWN) {
+            finishWord();
+            keyboard.startCursor(x, y, keyWidth, keyHeight);
+        } else if (action == KeyboardView.Action.MOVE) {
+            for (SwipeKeyboard.CursorStep step : keyboard.moveCursor(x, y)) {
+                sendDownUpKeyEvents(step == SwipeKeyboard.CursorStep.LEFT ? KeyEvent.KEYCODE_DPAD_LEFT
+                        : step == SwipeKeyboard.CursorStep.RIGHT ? KeyEvent.KEYCODE_DPAD_RIGHT
+                        : step == SwipeKeyboard.CursorStep.UP ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN);
+            }
+        }
+    }
+
+    @Override
+    public void onBackspace(KeyboardView.Action action, float x, float y, float keyWidth) {
+        now = System.currentTimeMillis() / 1000.0;
+        switch (action) {
+            case DOWN:
+                keyboard.backspaceDown(x, y, keyWidth);
+                break;
+            case MOVE:
+                run(keyboard.backspaceMove(x, y));
+                break;
+            case UP:
+                BackspaceStep[] steps = keyboard.backspaceUp();
+                // A tap deletes one letter where words are typed letter by letter.
+                if (pecking && steps.length > 0 && steps[0] == BackspaceStep.DELETE_WORD) steps = new BackspaceStep[] {BackspaceStep.DELETE_LETTER};
+                run(steps);
+                break;
+            case CANCEL:
+                keyboard.backspaceCancel();
+                break;
+        }
+    }
+
+    private void run(BackspaceStep[] steps) {
+        for (BackspaceStep step : steps) {
+            if (plain) {
+                if (step != BackspaceStep.RESTORE) delete(false);
+            } else if (step == BackspaceStep.RESTORE) {
+                restore();
+            } else if (pecking && typed.length > 0) {
+                String word = typed[0].text;
+                showPecked(word.substring(0, word.length() - 1));
+            } else if (keyboard.undo()) {
+                update();
+            } else {
+                delete(step == BackspaceStep.DELETE_WORD);
+            }
+        }
+    }
+
+    private void delete(boolean word) {
+        InputConnection field = getCurrentInputConnection();
+        CharSequence selected = field == null ? null : field.getSelectedText(0);
+        if (selected != null && selected.length() > 0) {
+            field.commitText("", 1);
+            startOver();
+            return;
+        }
+        if (plain) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+            return;
+        }
+        int end = before.length(), start = end;
+        if (word) {
+            while (start > 0 && before.charAt(start - 1) == ' ') --start;
+            if (start > 0 && !isPartOfWord(before.charAt(start - 1))) --start;
+            else start = startOfWord(before.substring(0, start));
+        } else if (end > 0) {
+            start = Emoji.lastCharacter(before);
+        }
+        boolean last = word && !lastWord.isEmpty() && before.substring(start).trim().equals(lastWord);
+        remove(end - start);
+        if (last) keyboard.deleteLast(now);
+        else keyboard.setTextBefore(before, now);
+        lastWord = "";
+        show();
+    }
+
+    private static boolean isPartOfWord(char c) {
+        return Character.isLetterOrDigit(c) || Character.isSurrogate(c) || c == '\'' || c == '’';
+    }
+
+    private void restore() {
+        Deleted d = deleted.pollLast();
+        if (d == null || now - d.time > RESTORABLE) return;
+        InputConnection field = getCurrentInputConnection();
+        if (field == null) return;
+        before = tail(before + d.text, CONTEXT);
+        field.commitText(d.text, 1);
+        keyboard.setTextBefore(before, now);
+        show();
+    }
+
+    @Override
+    public void onFrame(double time, float elapsed) {
+        keyboard.frame(time);
+        if (choosing == NONE && keyboard.isHeld(lastPointer, settings.hold)) startChoices();
+        BackspaceStep[] steps = keyboard.backspaceFrame(elapsed);
+        if (steps.length > 0) {
+            now = time;
+            run(steps);
+        }
+        if (typed.length > 0 && settings.autospace && !keyboard.isTouching() && time >= wordEnds) {
+            wordEnds = Double.MAX_VALUE;
+            keys.flashSpace(time);  // from now on, another swipe is another word
+        }
+        if (typed.length > 0 && settings.autospace && keyboard.finishedByPause(time)) {
+            now = time;
+            finishWord();
+        }
+        if (typed.length == 0 || !settings.autospace) keys.rest();
+    }
+}

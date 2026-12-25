@@ -1,0 +1,45 @@
+# Roadmap
+
+The goal: somebody who loved Nintype can switch without missing it. In order of what is planned; the owner's feedback goes first.
+
+## Now: daily use (0.1)
+
+- [ ] Fix what the owner notices while using it every day
+- [ ] Words ending in ll with one finger (all, call, hell): worse than with Nintype's word list, 81 % against 87 % in simulation
+- [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
+      layouts with other letters (ñ)
+- [ ] Choose suggestions by sliding on the space bar
+- [ ] The space bar's flash that shows when a pause ends the word: could follow the typing rhythm. Ask the owner what he meant by "averaged out"
+- [ ] A current Gradle plugin (8.5.1 or later aligns libraries for 16 KB pages by itself), target the current Android
+
+## Next: the look and feel of Nintype (0.2)
+
+Everything can be switched off, and its strength set, as in Nintype. Two eased fingers drive most of it: position, direction and
+how much each is active.
+
+- [ ] Rings where a finger lets go, and a cursor that shrinks away
+- [ ] Jiggle: keys near a finger lean toward or away from it and follow its movement
+- [ ] Keys that sink under the finger, with light haptics; clicks while sliding
+- [ ] The word as a curve through its keys, drawn from start to end under the letters
+- [ ] Outlines that light up around the finger, rainbow and shine
+- [ ] Move drawing to OpenGL ES if Canvas is too slow for that at 120 Hz. Measure first
+
+## Then: make it yours (0.3)
+
+- [ ] Theme editor: every color, row stripes, gradients, corners, gaps, bevel, fonts, separate for light and dark
+- [ ] Share themes as files or text
+- [ ] Resize and move by dragging, split and one-handed layouts
+- [ ] Own keys and shortcuts, flicks for symbols, text shortcuts
+- [ ] Sound sets
+
+## Later
+
+- [ ] Words to emoji, emoji search
+- [ ] Selecting text by dragging from backspace
+- [ ] Corrections for pecked words
+- [ ] Typing speed and statistics, on the phone only
+- [ ] F-Droid
+
+## Done
+
+- [x] 0.0.1: engine, autospace, learning, top bar, menu, settings, emoji, clipboard, text editing, private mode, apostrophe key, open word list
