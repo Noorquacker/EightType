@@ -58,7 +58,8 @@ public final class KeyboardService extends InputMethodService
     private Suggestion[] offered = {};  // for the last word
     private String lastWord = "";  // if the cursor is behind it, maybe with a space in between
     private String touchedBefore = "", touchedAfter = "";  // the parts of the word that the cursor was put on
-    private boolean strokesChanged, spaceWaiting, plain, secret, shiftPressed;
+    private boolean strokesChanged, plain, secret;
+    private boolean spaceWaiting, shiftWaiting;  // pressed while a finger was still busy with the word before
     private int quote = NONE;  // the finger that may type an apostrophe outside of a word
     private float quoteX, quoteY;
     private double now;
@@ -241,7 +242,7 @@ public final class KeyboardService extends InputMethodService
         lastWord = asked = "";
         deleted.clear();
         capitalNext = false;
-        spaceWaiting = strokesChanged = false;
+        spaceWaiting = shiftWaiting = strokesChanged = false;
         InputConnection field = getCurrentInputConnection();
         if (field != null) field.finishComposingText();
         CharSequence text = field == null || plain ? null : field.getTextBeforeCursor(CONTEXT, 0);
@@ -328,7 +329,6 @@ public final class KeyboardService extends InputMethodService
 
     private void choose(String text) {
         offered = typed;
-        shiftPressed = false;
         typed = new Suggestion[0];
         touchedBefore = touchedAfter = "";
         boolean ending = afterApostrophe();
@@ -404,10 +404,15 @@ public final class KeyboardService extends InputMethodService
         }
     }
 
-    /** The capital letter is used up as soon as a word is begun, unless it was asked for in the middle of it. */
+    /** The capital letter is used up as soon as a word is begun; what is pressed after that is about the next one. */
     private void showShift() {
         boolean begun = typed.length > 0 || !pecking && !plain && keyboard.isTouching();
-        keys.setShift(begun && !shiftPressed && keyboard.shift() == Shift.NEXT ? Shift.NONE : keyboard.shift());
+        Shift shift = begun && keyboard.shift() == Shift.NEXT ? Shift.NONE : keyboard.shift();
+        keys.setShift(shiftWaiting ? next(shift) : shift);
+    }
+
+    private static Shift next(Shift shift) {
+        return Shift.values()[(shift.ordinal() + 1) % Shift.values().length];
     }
 
     /** Like the original: another word, the word, and one that it may become. */
@@ -649,6 +654,7 @@ public final class KeyboardService extends InputMethodService
                     keyboard.cancel(pointer);
                     if (!keyboard.isTouching()) {
                         typeSymbol("'");
+                        strokesDone();
                         return;
                     }
                 }
@@ -680,18 +686,20 @@ public final class KeyboardService extends InputMethodService
         } else {
             keyboard.cancel(pointer);
             if (action == KeyboardView.Action.UP) typeSymbol(text);
+            strokesDone();
         }
     }
 
     private void strokesDone() {
-        // While other fingers are still down, there is more to come.
-        if (strokesChanged && !keyboard.isTouching()) {
+        if (keyboard.isTouching()) return;  // there is more to come
+        if (strokesChanged) {
             strokesChanged = false;
             update();
             float needed = keyboard.pauseNeeded();
             wordEnds = needed < 0 ? Double.MAX_VALUE : now + needed;
-            if (spaceWaiting) space();
         }
+        if (shiftWaiting) shift();
+        if (spaceWaiting) space();
     }
 
     // Long press
@@ -769,6 +777,14 @@ public final class KeyboardService extends InputMethodService
         }
     }
 
+    /** For the next word: the one before stays as it is. */
+    private void shift() {
+        shiftWaiting = false;
+        if (!pecking) finishWord();
+        keyboard.setShift(next(keyboard.shift()));
+        show();
+    }
+
     private void space() {
         spaceWaiting = false;
         finishWord();
@@ -807,12 +823,12 @@ public final class KeyboardService extends InputMethodService
                 if (pecking && typed.length > 0 && keyboard.shift() != Shift.LOCK) {
                     capitalNext = !capitalNext;
                     keys.setShift(capitalNext ? Shift.NEXT : Shift.NONE);
-                    break;
+                } else if (keyboard.isTouching() && !pecking && !plain) {
+                    shiftWaiting = !shiftWaiting;
+                    showShift();
+                } else {
+                    shift();
                 }
-                shiftPressed = typed.length > 0 && !pecking;
-                keyboard.setShift(Shift.values()[(keyboard.shift().ordinal() + 1) % Shift.values().length]);
-                if (shiftPressed) update();
-                show();
                 break;
             case SYMBOLS:
                 finishWord();

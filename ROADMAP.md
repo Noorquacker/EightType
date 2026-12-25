@@ -6,6 +6,7 @@ The goal: somebody who loved Nintype can switch without missing it. In order of 
 
 - [ ] Fix what the owner notices while using it every day
 - [ ] Words ending in ll with one finger (all, call, hell): worse than with Nintype's word list, 81 % against 87 % in simulation
+- [ ] When the phone stalls for 50 ms or more in the middle of a swipe, the finger seems to rest, and "and" may become "ABCs"
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
       layouts with other letters (ñ)
 - [ ] Choose suggestions by sliding on the space bar
@@ -46,5 +47,6 @@ how much each is active.
 
 ## Done
 
+- [x] 0.0.3: jiggle, light, rings, trail and word curve; a classic theme; shift is about the next word
 - [x] 0.0.2: the engine in Rust
 - [x] 0.0.1: engine, autospace, learning, top bar, menu, settings, emoji, clipboard, text editing, private mode, apostrophe key, open word list
