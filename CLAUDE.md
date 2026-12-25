@@ -26,7 +26,9 @@ what they say.
 | `engine/src/tuning.rs` | Curves that the scores depend on |
 | `engine/src/jni.rs`, `engine/android/` | The native methods, and `SwipeKeyboard.java`, the only class the app needs to know |
 | `app/.../KeyboardService.java` | The input method: what is typed, the bar, panels, modes |
-| `app/.../KeyboardView.java` | Keys: layout, touches, drawing (Canvas) |
+| `app/.../KeyboardView.java` | Keys: layout, touches, the frames, and in which order things are drawn |
+| `app/.../KeyPainter.java`, `KeyMesh.java`, `Pulls.java` | Keys as pictures that bend: `Pulls` says how far each point moves, the mesh does it |
+| `app/.../FingerPainter.java`, `WordCurve.java`, `Fabric.java` | Trail, disc and rings; the word as a curve; the background |
 | `app/.../Settings.java`, `res/xml/settings.xml` | A setting is a line in each, and a string |
 | `tools/` | `make_words.py`, `make_emoji.py`: where the assets come from |
 
@@ -52,6 +54,8 @@ The debug build is a separate app (`com.nqind.eighttype.debug`), so it can live 
 - `onUpdateSelection` comes late, and for fields in the same process at once, even before `commitText` returns.
 - Passwords, addresses and URLs are typed letter by letter and never reach the engine. Private mode has an engine of its own; close it only after
   `super.onDestroy()`, which still calls `onFinishInputView()`.
+- Drawing is plain Canvas. Lengths of effects are in units of 1/540 of the width, as in Nintype (`KeyPainter.unit`). Bending needs Android 10
+  (`Canvas.drawVertices`); before that, keys stay still. Frames only come while a word is open or something moves.
 - `&` in the dictionary stands for everything that is not a letter, such as apostrophes.
 - The order of the float operations in the engine is on purpose: its scores were the same as Nintype's, bit for bit. `sort.rs` is there for the
   same reason. If you rearrange something for beauty, compare the scores on many words.

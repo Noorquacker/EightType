@@ -58,7 +58,7 @@ public final class KeyboardService extends InputMethodService
     private Suggestion[] offered = {};  // for the last word
     private String lastWord = "";  // if the cursor is behind it, maybe with a space in between
     private String touchedBefore = "", touchedAfter = "";  // the parts of the word that the cursor was put on
-    private boolean strokesChanged, spaceWaiting, plain, secret;
+    private boolean strokesChanged, spaceWaiting, plain, secret, shiftPressed;
     private int quote = NONE;  // the finger that may type an apostrophe outside of a word
     private float quoteX, quoteY;
     private double now;
@@ -132,7 +132,7 @@ public final class KeyboardService extends InputMethodService
 
     @Override
     public View onCreateInputView() {
-        bar = new TopBar(this, colors);
+        bar = new TopBar(this, settings, colors);
         bar.addButton(R.drawable.menu, R.string.menu, true, () -> togglePanel(TilePanel.class));
         peckButton = bar.addButton(R.drawable.peck, R.string.peck, false, this::switchPecking);
         keys = new KeyboardView(this, this, settings, colors, new Feedback(this, settings));
@@ -143,7 +143,7 @@ public final class KeyboardService extends InputMethodService
 
         LinearLayout visible = new LinearLayout(this);
         visible.setOrientation(LinearLayout.VERTICAL);
-        visible.setBackgroundColor(colors.background);
+        visible.setBackground(new Fabric(colors));
         visible.setClipChildren(false);
         visible.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(TopBar.HEIGHT)));
         visible.addView(area);
@@ -321,6 +321,7 @@ public final class KeyboardService extends InputMethodService
 
     private void choose(String text) {
         offered = typed;
+        shiftPressed = false;
         typed = new Suggestion[0];
         touchedBefore = touchedAfter = "";
         boolean ending = afterApostrophe();
@@ -371,7 +372,8 @@ public final class KeyboardService extends InputMethodService
 
     private void show() {
         if (keys == null) return;
-        keys.setShift(pecking && typed.length > 0 && keyboard.shift() == Shift.NEXT ? Shift.NONE : keyboard.shift());
+        showShift();
+        keys.showWord(typed.length > 0 && !pecking ? typed[0].text : "");
         bar.setOn(peckButton, pecking);
         bar.clear();
         if (plain) return;
@@ -393,6 +395,12 @@ public final class KeyboardService extends InputMethodService
             }
             if (settings.phrases) for (String s : keyboard.nextPhrases(3)) offer(s + " …", true, () -> choose(s));
         }
+    }
+
+    /** The capital letter is used up as soon as a word is begun, unless it was asked for in the middle of it. */
+    private void showShift() {
+        boolean begun = typed.length > 0 || !pecking && !plain && keyboard.isTouching();
+        keys.setShift(begun && !shiftPressed && keyboard.shift() == Shift.NEXT ? Shift.NONE : keyboard.shift());
     }
 
     /** Like the original: another word, the word, and one that it may become. */
@@ -624,6 +632,7 @@ public final class KeyboardService extends InputMethodService
                 quoteX = x;
                 quoteY = y;
                 keyboard.down(pointer, x, y, time);
+                showShift();
                 break;
             case MOVE:
                 keyboard.move(pointer, x, y, time);
@@ -783,7 +792,7 @@ public final class KeyboardService extends InputMethodService
     }
 
     @Override
-    public void onKey(KeyboardView.Key key, String text, double time) {
+    public void onKey(KeyBox.Kind key, String text, double time) {
         now = time;
         asked = "";
         switch (key) {
@@ -793,8 +802,9 @@ public final class KeyboardService extends InputMethodService
                     keys.setShift(capitalNext ? Shift.NEXT : Shift.NONE);
                     break;
                 }
+                shiftPressed = typed.length > 0 && !pecking;
                 keyboard.setShift(Shift.values()[(keyboard.shift().ordinal() + 1) % Shift.values().length]);
-                if (typed.length > 0 && !pecking) update();
+                if (shiftPressed) update();
                 show();
                 break;
             case SYMBOLS:

@@ -3,10 +3,10 @@
 A free and open source swipe keyboard for Android, for everyone who misses Nintype: swipe with two thumbs at once, tap in between, and
 let short pauses put the spaces.
 
-Early days: this is version 0.0.2. It is good enough for daily typing in English, and lacks most of what made Nintype
-pretty and endlessly adjustable. [ROADMAP.md](ROADMAP.md) says what is next.
+Early days: it is good enough for daily typing in English, has the first of the effects that made Nintype pretty, and lacks many of
+its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 
-<img src="docs/keyboard.png" alt="The keyboard with the black theme and three slots" width="360">
+<img src="docs/keyboard.png" alt="The word hello, swiped, as a curve through its letters" width="360">
 
 ## What it does
 
@@ -16,6 +16,8 @@ pretty and endlessly adjustable. [ROADMAP.md](ROADMAP.md) says what is next.
 - **Learning.** New words after some use, what you usually correct, and which words follow each other. Hold a suggestion to favorite it, rate it
   or never see it again. *My words* lists everything and saves it to a file.
 - **A top bar** with suggestions as a list or in three slots, and a menu: emoji, clipboard, text editing, private mode.
+- **It moves.** Keys lean toward the finger, their edges light up, fingers leave a trail and rings, and the word is drawn as a curve through
+  its letters. Each of these has its strength, or can be off.
 - **Settings that show at once** on the keyboard: themes, colors, height, number row, vibration and more.
 - **Private.** The app has no internet permission. Passwords never reach the engine, and private mode learns nothing.
 
@@ -23,7 +25,7 @@ pretty and endlessly adjustable. [ROADMAP.md](ROADMAP.md) says what is next.
 
 Get the APK from [Releases](https://github.com/Noorquacker/EightType/releases), open EightType, and follow the two steps at the top. Android 7 or later.
 
-If you came from Nintype, start with *Theme: Black* and *Three slots*.
+If you came from Nintype, *Three slots* in the settings makes the top bar more like it. Look at *Motion*, too.
 
 ## Build
 

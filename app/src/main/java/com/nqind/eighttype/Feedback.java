@@ -29,6 +29,14 @@ final class Feedback {
         vibrate(view, HapticFeedbackConstants.LONG_PRESS);
     }
 
+    /** While a finger slides. */
+    void tick(View view) {
+        if (!settings.ticks) return;
+        if (settings.vibration.equals("system")) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        else vibrate(view, HapticFeedbackConstants.CLOCK_TICK);
+        if (settings.sound) audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, 0.15f);
+    }
+
     private void vibrate(View view, int systemEffect) {
         boolean light = settings.vibration.equals("light");
         if (settings.vibration.equals("off")) return;

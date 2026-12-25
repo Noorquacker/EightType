@@ -64,6 +64,14 @@
     <string name="hints">Digits on the top letters</string>
     <string name="borders">Shapes around the keys</string>
     <string name="trail">Trail of the finger</string>
+    <string name="round">Round, thin letters</string>
+    <string name="motion">Motion</string>
+    <string name="jiggle">Jiggle (below 0: away from the finger)</string>
+    <string name="sink">Keys sink under the finger</string>
+    <string name="light">Light on the edges of keys</string>
+    <string name="curve">The word as a curve</string>
+    <string name="cursor">Disc and rings at the finger</string>
+    <string name="ticks">Tick while sliding</string>
     <string name="feel">Feel</string>
     <string name="vibration">Vibration</string>
     <string name="sound">Sound</string>

@@ -17,12 +17,16 @@ The goal: somebody who loved Nintype can switch without missing it. In order of 
 Everything can be switched off, and its strength set, as in Nintype. Two eased fingers drive most of it: position, direction and
 how much each is active.
 
-- [ ] Rings where a finger lets go, and a cursor that shrinks away
-- [ ] Jiggle: keys near a finger lean toward or away from it and follow its movement
-- [ ] Keys that sink under the finger, with light haptics; clicks while sliding
-- [ ] The word as a curve through its keys, drawn from start to end under the letters
-- [ ] Outlines that light up around the finger, rainbow and shine
-- [ ] Move drawing to OpenGL ES if Canvas is too slow for that at 120 Hz. Measure first
+- [x] Rings where a finger lets go, and a cursor that shrinks away
+- [x] Jiggle: keys near a finger lean toward or away from it and follow its movement
+- [x] Keys that sink under the finger; ticks while sliding
+- [x] The word as a curve through its keys, drawn from start to end under the letters
+- [x] Edges that light up around the finger
+- [x] A theme like Nintype's first one, light and dark, with thin round letters
+- [ ] Measure on the owner's phone whether Canvas keeps up with 120 Hz. OpenGL ES only if it does not
+- [ ] The top bar like Nintype's: the text scrolls by, other words above and below the last one, choose by sliding
+- [ ] Rainbow, shine, wind behind the curve when typing fast; sounds that follow the finger
+- [ ] Jiggle for the curve and the rings as well
 
 ## Then: make it yours (0.3)
 

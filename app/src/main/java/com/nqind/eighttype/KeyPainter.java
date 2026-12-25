@@ -1,0 +1,217 @@
+package com.nqind.eighttype;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ComposeShader;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
+import android.util.SparseArray;
+import com.nqind.eighttype.engine.SwipeKeyboard.Shift;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * The keys themselves. They are drawn once into pictures, their shapes, their edges and what is on them, which are then put on the
+ * screen on every frame, bent if fingers are near.
+ */
+final class KeyPainter {
+    private final Context context;
+    private final Settings settings;
+    private final Colors colors;
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final SparseArray<Drawable> icons = new SparseArray<>();
+    private final Matrix place = new Matrix();
+
+    private List<KeyBox> keys;
+    private int width, height;
+    final float unit, gap;
+    private final float corner;
+    /** The usual size of a key, which text is a part of */
+    private float size;
+    private int enterIcon;
+    private Shift shift = Shift.NONE;
+
+    private KeyMesh mesh;
+    private Bitmap shapes;
+    private final Bitmap[] labels = new Bitmap[Shift.values().length];
+    private Paint shapesPaint;
+    private final Paint[] labelsPaint = new Paint[labels.length];
+    private Paint light;
+    private RadialGradient spot;
+
+    /** @param unit of Pulls, in pixels */
+    KeyPainter(Context context, Settings settings, Colors colors, float unit) {
+        this.context = context;
+        this.settings = settings;
+        this.colors = colors;
+        this.unit = unit;
+        gap = (colors.classic ? 3 : 2.2f) * unit;
+        corner = (colors.classic ? 8 : 6.5f) * unit;
+        label.setTextAlign(Paint.Align.CENTER);
+        label.setTypeface(settings.typeface(context));
+        line.setStyle(Paint.Style.STROKE);
+    }
+
+    /** @param row the height of one */
+    void set(List<KeyBox> keys, int width, int height, float row, int enterIcon) {
+        this.keys = keys;
+        this.width = width;
+        this.height = height;
+        this.enterIcon = enterIcon;
+        size = Math.min(row, width * 0.13f);
+        mesh = KeyMesh.POSSIBLE ? new KeyMesh(keys, unit) : null;
+        shapes = null;
+        Arrays.fill(labels, null);
+        light = null;
+    }
+
+    void setShift(Shift shift) {
+        this.shift = shift;
+    }
+
+    private Bitmap picture() {
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+    }
+
+    private void drawPictures() {
+        if (shapes == null) {
+            shapes = picture();
+            Canvas canvas = new Canvas(shapes);
+            for (KeyBox k : keys) {
+                int color = k.kind == KeyBox.Kind.TEXT || k.kind == KeyBox.Kind.SPACE ? colors.key : colors.special;
+                if (colors.classic) fill.setShader(new LinearGradient(0, k.bounds.top, 0, k.bounds.bottom, colors.key, colors.special, Shader.TileMode.CLAMP));
+                if (color != colors.background) drawShape(canvas, k.bounds, colors.classic && color != 0 ? 0xff000000 : color);
+                fill.setShader(null);
+                if (k.kind == KeyBox.Kind.SPACE && !settings.borders) drawSpace(canvas, k.bounds);
+            }
+            shapesPaint = KeyMesh.paint(shapes);
+        }
+        int s = shift.ordinal();
+        if (labels[s] == null) {
+            labels[s] = picture();
+            Canvas canvas = new Canvas(labels[s]);
+            for (KeyBox k : keys) drawLabel(canvas, k);
+            labelsPaint[s] = KeyMesh.paint(labels[s]);
+        }
+    }
+
+    /** What is under the curve of the word: call this before drawLabels(). */
+    void drawShapes(Canvas canvas, Pulls pulls) {
+        drawPictures();
+        boolean bent = isBent(canvas, pulls);
+        if (bent) mesh.bend(pulls, settings.jiggle, settings.sink);
+        if (bent) mesh.draw(canvas, shapesPaint);
+        else canvas.drawBitmap(shapes, 0, 0, null);
+        if (KeyMesh.POSSIBLE && canvas.isHardwareAccelerated() && settings.light > 0) drawLight(canvas, pulls);
+    }
+
+    void drawLabels(Canvas canvas, Pulls pulls) {
+        if (isBent(canvas, pulls)) mesh.draw(canvas, labelsPaint[shift.ordinal()]);
+        else canvas.drawBitmap(labels[shift.ordinal()], 0, 0, null);
+    }
+
+    private boolean isBent(Canvas canvas, Pulls pulls) {
+        return mesh != null && canvas.isHardwareAccelerated() && (settings.jiggle != 0 || settings.sink != 0) && pulls.active();
+    }
+
+    /** The keys around a finger shine at their edges, in a ring that flares up and gets wider when it goes. */
+    private void drawLight(Canvas canvas, Pulls pulls) {
+        if (!pulls.active()) return;
+        if (light == null) {
+            Bitmap edges = picture();
+            Canvas c = new Canvas(edges);
+            line.setStrokeCap(Paint.Cap.BUTT);
+            line.setColor(colors.light);
+            line.setAlpha(7);
+            for (int i = 1; i <= 20; ++i) {  // soft, brighter to the outside
+                line.setStrokeWidth(2 * i * unit);
+                for (KeyBox k : keys) {
+                    c.save();
+                    c.clipRect(k.bounds.left + gap, k.bounds.top + gap, k.bounds.right - gap, k.bounds.bottom - gap);
+                    c.drawRoundRect(k.bounds.left + gap, k.bounds.top + gap, k.bounds.right - gap, k.bounds.bottom - gap, corner, corner, line);
+                    c.restore();
+                }
+            }
+            light = KeyMesh.paint(edges);
+            spot = new RadialGradient(0, 0, 1, new int[] {0x00ffffff, 0x30ffffff, Color.WHITE, 0x00ffffff}, new float[] {0, 0.35f, 0.65f, 1}, Shader.TileMode.CLAMP);
+            light.setShader(new ComposeShader(light.getShader(), spot, PorterDuff.Mode.DST_IN));
+        }
+        for (int i = 0; i < 2; ++i) {
+            float activity = pulls.activity(i);
+            if (activity == 0) continue;
+            float radius = (90 + 60 * (1 - activity)) * unit;
+            place.setScale(radius, radius);
+            place.postTranslate(pulls.x(i) * unit, pulls.y(i) * unit);
+            spot.setLocalMatrix(place);
+            light.setAlpha(Math.round(255 * activity * (2 - 1.5f * activity) * settings.light));
+            if (isBent(canvas, pulls)) mesh.draw(canvas, light);
+            else canvas.drawRect(0, 0, width, height, light);
+        }
+    }
+
+    // Single keys
+
+    void drawShape(Canvas canvas, RectF bounds, int color) {
+        fill.setColor(color);
+        canvas.drawRoundRect(bounds.left + gap, bounds.top + gap, bounds.right - gap, bounds.bottom - gap, corner, corner, fill);
+    }
+
+    private void drawSpace(Canvas canvas, RectF bounds) {
+        line.setColor(colors.hint);
+        line.setStrokeWidth(2 * unit);
+        line.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawLine(bounds.left + bounds.width() * 0.2f, bounds.centerY(), bounds.right - bounds.width() * 0.2f, bounds.centerY(), line);
+    }
+
+    private void drawLabel(Canvas canvas, KeyBox k) {
+        RectF b = k.bounds;
+        int icon = icon(k.kind);
+        if (icon != 0) {
+            Drawable image = icons.get(icon);
+            if (image == null) icons.put(icon, image = context.getDrawable(icon).mutate());
+            image.setTint(colors.text);
+            int half = Math.round(size * 0.2f), x = Math.round(b.centerX()), y = Math.round(b.centerY());
+            image.setBounds(x - half, y - half, x + half, y + half);
+            image.draw(canvas);
+            return;
+        }
+        String text = k.isLetter() && shift != Shift.NONE ? k.text.toUpperCase() : k.text;
+        label.setTextSize(size * (text.length() > 1 ? 0.3f : settings.roundLetters ? 0.52f : 0.42f));
+        float wide = label.measureText(text), room = b.width() - 4 * gap;
+        if (wide > room) label.setTextSize(label.getTextSize() * room / wide);
+        drawText(canvas, text, b.centerX(), b.centerY() + (k.hint.isEmpty() ? 0 : size * 0.03f), colors.text);
+        if (k.hint.isEmpty()) return;
+        label.setTextSize(size * 0.2f);
+        drawText(canvas, k.hint, b.centerX(), b.top + size * 0.2f, colors.hint);
+    }
+
+    private int icon(KeyBox.Kind kind) {
+        switch (kind) {
+            case SHIFT: return shift == Shift.LOCK ? R.drawable.caps : R.drawable.shift;
+            case BACKSPACE: return R.drawable.backspace;
+            case EMOJI: return R.drawable.emoji;
+            case ENTER: return enterIcon;
+            default: return 0;
+        }
+    }
+
+    private void drawText(Canvas canvas, String text, float x, float y, int color) {
+        label.setColor(color);
+        canvas.drawText(text, x, y - (label.ascent() + label.descent()) / 2, label);
+    }
+
+    /** One of a long press. */
+    void drawChoice(Canvas canvas, RectF bounds, char c, boolean chosen) {
+        drawShape(canvas, bounds, chosen ? colors.accent : colors.choice);
+        label.setTextSize(size * (settings.roundLetters ? 0.52f : 0.42f));
+        drawText(canvas, String.valueOf(shift == Shift.NONE ? c : Character.toUpperCase(c)), bounds.centerX(), bounds.centerY(), colors.text);
+    }
+}

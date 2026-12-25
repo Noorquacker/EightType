@@ -15,16 +15,25 @@
         <SwitchPreference android:key="clipboard" android:title="@string/clipboard" android:summary="@string/clipboard_about" android:defaultValue="true" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/look">
-        <ListPreference android:key="theme" android:title="@string/theme" android:summary="%s" android:defaultValue="system" android:entries="@array/themes" android:entryValues="@array/themes_values" />
+        <ListPreference android:key="theme" android:title="@string/theme" android:summary="%s" android:defaultValue="classic" android:entries="@array/themes" android:entryValues="@array/themes_values" />
         <ListPreference android:key="accent" android:title="@string/accent" android:summary="%s" android:defaultValue="blue" android:entries="@array/accents" android:entryValues="@array/accents_values" />
         <com.nqind.eighttype.SliderPreference android:key="height" android:title="@string/height" android:defaultValue="170" least="100" most="220" step="5" />
         <SwitchPreference android:key="numbers" android:title="@string/number_row" android:defaultValue="false" />
         <SwitchPreference android:key="hints" android:title="@string/hints" android:defaultValue="true" />
         <SwitchPreference android:key="borders" android:title="@string/borders" android:defaultValue="true" />
+        <SwitchPreference android:key="round" android:title="@string/round" android:defaultValue="true" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/motion">
+        <com.nqind.eighttype.SliderPreference android:key="jiggle" android:title="@string/jiggle" android:defaultValue="3" least="-8" most="8" step="1" />
+        <com.nqind.eighttype.SliderPreference android:key="sink" android:title="@string/sink" android:defaultValue="0" least="0" most="100" step="10" unit="%" />
+        <com.nqind.eighttype.SliderPreference android:key="light" android:title="@string/light" android:defaultValue="60" least="0" most="100" step="10" unit="%" />
+        <ListPreference android:key="curve" android:title="@string/curve" android:summary="%s" android:defaultValue="colorful" android:entries="@array/curves" android:entryValues="@array/curves_values" />
         <SwitchPreference android:key="trail" android:title="@string/trail" android:defaultValue="true" />
+        <SwitchPreference android:key="cursor" android:title="@string/cursor" android:defaultValue="true" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/feel">
         <ListPreference android:key="vibration" android:title="@string/vibration" android:summary="%s" android:defaultValue="system" android:entries="@array/vibrations" android:entryValues="@array/vibrations_values" />
+        <SwitchPreference android:key="ticks" android:title="@string/ticks" android:defaultValue="false" />
         <SwitchPreference android:key="sound" android:title="@string/sound" android:defaultValue="false" />
     </PreferenceCategory>
 </PreferenceScreen>

@@ -14,13 +14,15 @@ import android.widget.TextView;
 final class TopBar extends LinearLayout {
     static final int HEIGHT = 48;  // dp
 
+    private final Settings settings;
     private final Colors colors;
     private final HorizontalScrollView scroll;
     private final LinearLayout strip;
     private final int margin;
 
-    TopBar(Context context, Colors colors) {
+    TopBar(Context context, Settings settings, Colors colors) {
         super(context);
+        this.settings = settings;
         this.colors = colors;
         margin = Math.round(12 * context.getResources().getDisplayMetrics().density);
         strip = new LinearLayout(context);
@@ -66,6 +68,7 @@ final class TopBar extends LinearLayout {
         TextView view = new TextView(getContext());
         view.setText(text);
         view.setTextSize(18);
+        view.setTypeface(settings.typeface(getContext()));
         view.setMaxLines(1);
         view.setTextColor(strong ? colors.text : colors.hint | 0xb0000000);
         view.setGravity(Gravity.CENTER);
