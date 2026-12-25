@@ -50,6 +50,7 @@ how much each is active.
 
 ## Done
 
+- [x] 0.0.4: the flowing top bar, other words above and below every word, typing speed
 - [x] 0.0.3: jiggle, light, rings, trail and word curve; a classic theme; shift is about the next word
 - [x] 0.0.2: the engine in Rust
 - [x] 0.0.1: engine, autospace, learning, top bar, menu, settings, emoji, clipboard, text editing, private mode, apostrophe key, open word list
