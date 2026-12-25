@@ -1,4 +1,4 @@
-# Data from others
+# Data and code from others
 
 - `app/src/main/assets/words.tsv` is made from the English (US) word list of the
   [Android Open Source Project](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/+/refs/heads/main/dictionaries/),
@@ -7,3 +7,5 @@
 - `app/src/main/assets/emoji.tsv` is made from Unicode's [emoji-test.txt](https://unicode.org/Public/emoji/latest/emoji-test.txt), © Unicode, Inc., under the
   [Unicode License](https://www.unicode.org/license.txt).
 - The symbols in `app/src/main/res/drawable/` are partly Google's [Material Icons](https://github.com/google/material-design-icons), under the Apache License 2.0.
+- The engine is linked with the Rust standard library and the crates [jni](https://github.com/jni-rs/jni-rs), jni-sys, cesu8, cfg-if, combine, bytes, log, memchr
+  and thiserror, all under the MIT license, most of them also under the Apache License 2.0. `cargo tree` in `engine/` lists them.

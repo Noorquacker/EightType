@@ -1,0 +1,23 @@
+[package]
+name = "eighttype-engine"
+version = "0.0.2"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Turns touches on a keyboard into words"
+publish = false
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[profile.dev]
+opt-level = 1
+
+[lints.rust]
+unsafe_code = "deny"

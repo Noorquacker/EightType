@@ -1,5 +1,6 @@
 # Builds
 build/
+/engine/target/
 .gradle/
 .cxx/
 .idea/

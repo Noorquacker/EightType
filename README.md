@@ -3,7 +3,7 @@
 A free and open source swipe keyboard for Android, for everyone who misses Nintype: swipe with two thumbs at once, tap in between, and
 let short pauses put the spaces.
 
-Early days: this is version 0.0.1. It is good enough for daily typing in English, and lacks most of what made Nintype
+Early days: this is version 0.0.2. It is good enough for daily typing in English, and lacks most of what made Nintype
 pretty and endlessly adjustable. [ROADMAP.md](ROADMAP.md) says what is next.
 
 <img src="docs/keyboard.png" alt="The keyboard with the black theme and three slots" width="360">
@@ -27,27 +27,28 @@ If you came from Nintype, start with *Theme: Black* and *Three slots*.
 
 ## Build
 
-You need the Android SDK, JDK 17, CMake and the NDK (r27).
+You need the Android SDK, JDK 17, the NDK (r27) and Rust from [rustup](https://rustup.rs), which gets the right version by itself.
 
     ./gradlew :app:assembleDebug
 
-`local.properties` takes `sdk.dir`, and if needed `eighttype.ndkPath` and `cmake.dir`.
+`local.properties` takes `sdk.dir`, and if needed `eighttype.ndkPath`.
 
-The engine is plain C++20 and also runs on a desktop:
+The engine is written in Rust and also runs on a desktop:
 
-    cmake -S engine -B build/engine -G Ninja && cmake --build build/engine && ctest --test-dir build/engine
-    build/engine/swipe app/src/main/assets/words.tsv hello keyboard
+    cd engine
+    cargo test
+    cargo run --release --example swipe -- hello keyboard
 
 ## Where things are
 
-- `engine/`: turns touches into words. No dependencies; [CLAUDE.md](CLAUDE.md) has a map of it.
+- `engine/`: turns touches into words. [CLAUDE.md](CLAUDE.md) has a map of it.
 - `app/`: the keyboard, in plain Java without libraries.
 - `tools/`: scripts that make the word list and the emoji list.
 
 ## Relation to Nintype
 
 EightType is an independent project and not connected to Nintype or its author. To feel the same, its engine was written anew after taking Nintype's
-Android version apart: it works in the same way, and the numbers that weigh its scores (`engine/include/nin/tuning.h`) are the same. This
+Android version apart: it works in the same way, and the numbers that weigh its scores (`engine/src/tuning.rs`) are the same. This
 repository contains none of its code, word lists, graphics or sounds. Nintype and its successor
 are sold for iOS: if you have an iPhone, get those.
 

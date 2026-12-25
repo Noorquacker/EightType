@@ -4,7 +4,7 @@
     make_words.py en_US_wordlist.combined.gz extra_words.txt > ../app/src/main/assets/words.tsv
 
 https://android.googlesource.com/platform/packages/inputmethods/LatinIME/+/refs/heads/main/dictionaries/
-Each line of the output is a word, its score from 0 to 255 and its flags (Word::Flag in engine/include/nin/dictionary.h).
+Each line of the output is a word, its score from 0 to 255 and its flags (see Word in engine/src/dictionary.rs).
 """
 import gzip
 import re

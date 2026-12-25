@@ -42,4 +42,5 @@ how much each is active.
 
 ## Done
 
+- [x] 0.0.2: the engine in Rust
 - [x] 0.0.1: engine, autospace, learning, top bar, menu, settings, emoji, clipboard, text editing, private mode, apostrophe key, open word list

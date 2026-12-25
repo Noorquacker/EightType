@@ -16,13 +16,15 @@ what they say.
 
 | Path | What |
 |---|---|
-| `engine/include/nin/engine.h` | `SwipeEngine`: touches in, scored words out. Start reading here |
-| `engine/include/nin/composer.h` | `Composer`: the engine and all that learns. What the app uses |
-| `engine/src/search.cpp` | The beam search through the dictionary. The heart, and the slowest part |
-| `engine/src/keys.cpp` | `make_layout`: from keys on the screen to the units of the engine (a row is 54 high) |
-| `engine/src/spacing.cpp` | Spaces around words, punctuation, endings such as 's |
-| `engine/include/nin/tuning.h` | Curves that the scores depend on |
-| `engine/android/` | JNI, and `SwipeKeyboard.java`, the only class the app needs to know |
+| `engine/src/engine.rs` | `Engine`: touches in, scored words out. Start reading here |
+| `engine/src/composer.rs` | `Composer`: the engine and all that learns |
+| `engine/src/keyboard.rs` | `Keyboard`: both, with positions in pixels, and the keys that are dragged. What the app uses |
+| `engine/src/sampler.rs`, `timeline.rs` | From touches to the points of a stroke, and from strokes to what the search goes through |
+| `engine/src/search.rs` | The beam search through the dictionary. The heart, and the slowest part |
+| `engine/src/keys.rs` | `Layout`: from keys on the screen to the units of the engine (a row is 54 high) |
+| `engine/src/spacing.rs` | Spaces around words, punctuation, endings such as 's |
+| `engine/src/tuning.rs` | Curves that the scores depend on |
+| `engine/src/jni.rs`, `engine/android/` | The native methods, and `SwipeKeyboard.java`, the only class the app needs to know |
 | `app/.../KeyboardService.java` | The input method: what is typed, the bar, panels, modes |
 | `app/.../KeyboardView.java` | Keys: layout, touches, drawing (Canvas) |
 | `app/.../Settings.java`, `res/xml/settings.xml` | A setting is a line in each, and a string |
@@ -30,8 +32,11 @@ what they say.
 
 ## Check
 
-    cmake -S engine -B build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release && ninja -C build/engine && ctest --test-dir build/engine --output-on-failure
+    cd engine && cargo fmt --check && cargo clippy --all-targets && cargo test
+    cd engine && cargo run --release --example swipe -- --random 2000
     ./gradlew :app:assembleDebug
+
+The second one tells how many simulated swipes come out right, and how long a search takes.
 
 The debug build is a separate app (`com.nqind.eighttype.debug`), so it can live next to the release.
 
@@ -48,14 +53,19 @@ The debug build is a separate app (`com.nqind.eighttype.debug`), so it can live 
 - Passwords, addresses and URLs are typed letter by letter and never reach the engine. Private mode has an engine of its own; close it only after
   `super.onDestroy()`, which still calls `onFinishInputView()`.
 - `&` in the dictionary stands for everything that is not a letter, such as apostrophes.
-- The scores must not depend on the compiler: `-ffp-contract=off` stays.
+- The order of the float operations in the engine is on purpose: its scores were the same as Nintype's, bit for bit. `sort.rs` is there for the
+  same reason. If you rearrange something for beauty, compare the scores on many words.
+- `unsafe` is forbidden in the engine, except for the one line that Java needs to find the library. Java holds a number for each keyboard, not a
+  pointer, and a panic becomes an exception.
+- Tests that feed nonsense to the engine can fill the memory of the whole machine if they find a bug (it happened). Run new ones with a limit:
+  `systemd-run --user --scope -p MemoryMax=3G -p MemorySwapMax=0 cargo test`.
 - Native libraries are compressed in the APK because this version of the Gradle plugin does not align them for pages of 16 KB.
-- On the owner's machine, `decomp/oracle/` compares the engine with the original bit by bit. It needs the harness of the `decompiled-engine` branch of
-  his keyboard67 checkout. Last run before EightType started: no differences. Deliberate changes since: endings after apostrophes (`Composer`).
+- Up to 0.0.1 the engine was C++. On the owner's machine, `decomp/compare/` runs that one and the one in Rust side by side on random typing (`run.sh`),
+  and `decomp/oracle/` compared the C++ one with the original, without differences. Deliberate changes since: endings after apostrophes (`Composer`).
 
 ## Style
 
-Small files, plain Java and C++20, no libraries. Comments say why, in simple words. Commit subjects are short and plain, details as a list.
+Small files, plain Java and Rust. No libraries, except the `jni` crate. Comments say why, in simple words. Commit subjects are short and plain, details as a list.
 No emojis in docs. Settings and strings in plain English.
 
 ## Release

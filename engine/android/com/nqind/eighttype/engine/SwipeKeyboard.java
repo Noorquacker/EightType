@@ -1,15 +1,17 @@
 package com.nqind.eighttype.engine;
 
 /**
- * The swipe engine for a keyboard on Android (see nin/composer.h). Not thread-safe: use it from one thread, the one that
- * gets the touches will do. A search takes about a millisecond.
+ * The swipe engine for a keyboard on Android (see keyboard.rs). Use it from the thread that gets the touches: a search takes
+ * about a millisecond, and others would have to wait for it.
+ *
+ * <p>After close(), every method throws an IllegalStateException.
  *
  * <p>Times are in seconds, from one clock for everything: {@code System.currentTimeMillis() / 1000.0}. For touches, take
  * the event's time and add the difference between this clock and {@code SystemClock.uptimeMillis()}.
  */
 public final class SwipeKeyboard implements AutoCloseable {
     static {
-        System.loadLibrary("ninswipe");
+        System.loadLibrary("eighttype_engine");
     }
 
     public static final class Suggestion {
