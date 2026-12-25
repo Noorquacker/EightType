@@ -10,7 +10,9 @@ what they say.
   code of our own.
 - Never commit `keystore.properties` or a keystore. Losing the release key (`~/.android/eighttype-release.jks`) means that nobody can update.
 - Never add the internet permission, or log what is typed.
-- Do not push, release, or touch a connected phone unless the owner asks for it. With a phone attached, always name the device: `adb -s ...`.
+- Do not push or release unless the owner asks for it.
+- If the owner's phone is connected, install the signed release build there when a change is done and tested. Nothing else on it without asking: no
+  typing, no settings, no other apps. Always name the device: `adb -s ...`.
 
 ## Map
 
