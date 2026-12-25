@@ -17,6 +17,7 @@ import android.util.SparseArray;
 import com.nqind.eighttype.engine.SwipeKeyboard.Shift;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The keys themselves. They are drawn once into pictures, their shapes, their edges and what is on them, which are then put on the
@@ -90,7 +91,7 @@ final class KeyPainter {
                 if (colors.classic) fill.setShader(new LinearGradient(0, k.bounds.top, 0, k.bounds.bottom, colors.key, colors.special, Shader.TileMode.CLAMP));
                 if (color != colors.background) drawShape(canvas, k.bounds, colors.classic && color != 0 ? 0xff000000 : color);
                 fill.setShader(null);
-                if (k.kind == KeyBox.Kind.SPACE && !settings.borders) drawSpace(canvas, k.bounds);
+                if (k.kind == KeyBox.Kind.SPACE && !settings.borders && !settings.speed) drawSpace(canvas, k.bounds);
             }
             shapesPaint = KeyMesh.paint(shapes);
         }
@@ -191,6 +192,16 @@ final class KeyPainter {
         if (k.hint.isEmpty()) return;
         label.setTextSize(size * 0.2f);
         drawText(canvas, k.hint, b.centerX(), b.top + size * 0.2f, colors.hint);
+    }
+
+    /** In the space bar: words per minute, and below that how long it has been. */
+    void drawSpeed(Canvas canvas, RectF bounds, float wordsPerMinute, double seconds) {
+        int pale = colors.text & 0xffffff | 0x70000000;
+        label.setTextSize(size * 0.56f);
+        drawText(canvas, Math.round(wordsPerMinute) + " wpm", bounds.centerX(), bounds.centerY() - size * 0.06f, pale);
+        label.setTextSize(size * 0.17f);
+        long all = Math.round(seconds);
+        drawText(canvas, String.format(Locale.ROOT, "%d:%02d", all / 60, all % 60), bounds.centerX(), bounds.bottom - size * 0.2f, pale);
     }
 
     private int icon(KeyBox.Kind kind) {

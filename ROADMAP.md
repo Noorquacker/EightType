@@ -43,7 +43,8 @@ how much each is active.
 - [ ] Words to emoji, emoji search
 - [ ] Selecting text by dragging from backspace
 - [ ] Corrections for pecked words
-- [ ] Typing speed and statistics, on the phone only
+- [x] Typing speed in the space bar
+- [ ] Statistics, on the phone only
 - [ ] F-Droid
 
 ## Done

@@ -15,11 +15,12 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 - **An apostrophe right of the L**, to swipe or tap through: it's, don't, we'll.
 - **Learning.** New words after some use, what you usually correct, and which words follow each other. Hold a suggestion to favorite it, rate it
   or never see it again. *My words* lists everything and saves it to a file.
-- **A top bar where the text flows by**, each word with what else it could have been above and below. Drag a word up or down, or slide up
-  from the space bar, to change it, also further back. Or have three slots, or a list. And a menu: emoji, clipboard, text editing, private mode.
+- **A top bar where the text flows by**, each word with what else it could have been above and below. Swipe a word up or
+  down to trade places with one of them, also further back. Or have three slots, or a list. And a menu: emoji, clipboard, text editing, private mode.
 - **It moves.** Keys lean toward the finger, their edges light up, fingers leave a trail and rings, and the word is drawn as a curve through
   its letters. Each of these has its strength, or can be off.
 - **Settings that show at once** on the keyboard: themes, colors, height, number row, vibration and more.
+- **Your typing speed** in the space bar, if you want.
 - **Private.** The app has no internet permission. Passwords never reach the engine, and private mode learns nothing.
 
 ## Install

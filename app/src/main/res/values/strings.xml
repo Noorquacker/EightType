@@ -12,6 +12,7 @@
     <string name="private_mode">Private</string>
     <string name="other_keyboard">Keyboards</string>
     <string name="peck_button">Peck</string>
+    <string name="speed_button">Speed</string>
     <string name="recent">Recent</string>
     <string name="no_clips">What you copy appears here. Hold a text to keep it.</string>
     <string name="clear_clips">Clear</string>
@@ -61,6 +62,8 @@
     <string name="accent">Color</string>
     <string name="height">Height of the keys</string>
     <string name="number_row">Number row</string>
+    <string name="speed">Typing speed in the space bar</string>
+    <string name="speed_about">Words per minute over the last seconds. Below it, how long you have been typing.</string>
     <string name="hints">Digits on the top letters</string>
     <string name="borders">Shapes around the keys</string>
     <string name="trail">Trail of the finger</string>

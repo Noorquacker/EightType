@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The text as it is typed, as in Nintype: it flows to the left, each word with what else it could have been above and below. A word is
- * a wheel: dragged up or down it turns into the others. While fingers swipe, a dot for each letter pushes the text along.
+ * The text as it is typed, as in Nintype: it flows to the left, each word with the two next best ones above and below. Swiped up or
+ * down, a word trades places with the one that is there. While fingers swipe, a dot for each letter pushes the text along.
  */
 final class FlowBar extends View {
     static final int HEIGHT = 64;  // units, all other lengths are in them, too
@@ -38,6 +38,7 @@ final class FlowBar extends View {
         /** The word first, then the others, the best first */
         private final List<String> all = new ArrayList<>();
 
+        private String below = "", above = "";
         private float width, wordWidth;
         private final Ease x = new Ease();  // of its center, from the right end
 
@@ -49,16 +50,25 @@ final class FlowBar extends View {
             this.after = after;
             all.add(word);
             for (String s : others) if (!all.contains(s)) all.add(s);
+            if (all.size() > 1) below = all.get(1);
+            if (all.size() > 2) above = all.get(2);
+        }
+
+        /** Words stay where they are when one of them is chosen: only that one trades places. */
+        private void follow(Column old) {
+            boolean up = word.equals(old.above), down = word.equals(old.below);
+            String nextAbove = up ? old.word : old.above, nextBelow = down ? old.word : old.below;
+            if (!up && !down && !word.equals(old.word) || !has(nextAbove) || !has(nextBelow)) return;
+            above = nextAbove;
+            below = nextBelow;
+        }
+
+        private boolean has(String s) {
+            return s.isEmpty() || all.contains(s);
         }
 
         List<String> others() {
             return all.subList(1, all.size());
-        }
-
-        /** So many places below the word, or above it if negative. The best is below, the next one above, and so on, all around. */
-        private String at(int place) {
-            int n = all.size(), i = Math.floorMod(place, n);
-            return all.get(i <= n / 2 ? Math.max(2 * i - 1, 0) : 2 * (n - i));
         }
 
         private boolean same(Column other) {
@@ -66,38 +76,9 @@ final class FlowBar extends View {
         }
     }
 
-    /** Goes to its target smoothly, but not at once. */
-    private static final class Ease {
-        float value, target;
-        private float middle;
-
-        void jump(float to) {
-            value = middle = target = to;
-        }
-
-        /** Goes on from where another one is. */
-        void start(Ease other, float by) {
-            value = other.value + by;
-            middle = other.middle + by;
-            target = value;
-        }
-
-        /** @param part of the way in a sixtieth of a second */
-        void step(float part, float frames) {
-            float left = (float) Math.pow(1 - part, frames);
-            middle = target + (middle - target) * left;
-            value = middle + (value - middle) * left;
-            if (Math.abs(value - target) < 0.05f && Math.abs(middle - target) < 0.05f) jump(target);
-        }
-
-        boolean rests() {
-            return value == target;
-        }
-    }
-
     private static final float SIZE = 20, LINE = 20, SPACE = 14, NARROWEST = 35, DOT = 8, FLOWER = 15, MARGIN = 4;
     private static final float PALE = 0.44f, MARK = 0.25f, SLACK = 40;
-    private static final float FLICK = 8, MOVED = 10;  // for one place on the wheel, and until a touch is no tap any more
+    private static final float FLICK = 8, MOVED = 12;  // when the finger is lifted, and before that
     private static final int HOLD = 400;  // ms
     private static final float BLINK = 0.3f, PULSE = 6;  // seconds: how long a chosen word blinks, and the cursor after a change
 
@@ -118,9 +99,8 @@ final class FlowBar extends View {
     private String blinking = "";
 
     private Column touched;
-    private float startX, startY, turn;  // of the wheel, in places
-    private int place;
-    private boolean turning, scrolling;
+    private float startX, startY;
+    private boolean scrolling, swiped;  // what the finger does; the latter once
     private final Runnable hold = this::held;
 
     FlowBar(Context context, Settings settings, Colors colors, Listener listener) {
@@ -164,6 +144,8 @@ final class FlowBar extends View {
         float push = over ? push() - dots.value : 0;
         for (int i = 0; i < done.size(); ++i) {
             Column c = done.get(i), old = i + off < this.done.size() && i + off >= 0 ? this.done.get(i + off) : null;
+            if (old == null && over && i == done.size() - 1) c.follow(this.open);
+            else if (old != null) c.follow(old);
             measure(c);
             if (old != null) c.x.start(old.x, push);
             else c.x.jump(over && i == done.size() - 1 ? this.open.x.value - dots.value : 0);
@@ -225,7 +207,7 @@ final class FlowBar extends View {
 
     private void measure(Column c) {
         c.wordWidth = text.measureText(c.word) / unit;
-        c.width = c.word.isEmpty() ? 0 : Math.max(Math.max(c.wordWidth, NARROWEST), Math.max(text.measureText(c.at(1)), text.measureText(c.at(-1))) / unit);
+        c.width = c.word.isEmpty() ? 0 : Math.max(Math.max(c.wordWidth, NARROWEST), Math.max(text.measureText(c.below), text.measureText(c.above)) / unit);
         if (c.kind == Column.Kind.NEXT) c.width += SPACE;
     }
 
@@ -317,17 +299,11 @@ final class FlowBar extends View {
             box.set(x - c.width / 2 - 4, -LINE * 1.45f, x + c.width / 2 + 4, LINE * 1.5f);
             canvas.drawRoundRect(box, 6, 6, fill);
         }
-        float turned = held && turning ? turn : 0;
-        int middle = Math.round(turned);
-        for (int i = middle - 2; i <= middle + 2; ++i) {
-            if (c.all.size() == 1 && i != 0 || c.all.size() == 2 && !turning && i != 0 && i != 1) continue;
-            float y = (i - turned) * LINE, away = Math.abs(i - turned);
-            if (away > 1.6f) continue;
-            float alpha = away < 1 ? 1 - (1 - PALE) * away : PALE * (1 - (away - 1) / 0.6f);
-            // Like the original, a word that was just chosen blinks.
-            if (i == 0 && time - blinks < BLINK && c.word.equals(blinking) && (int) ((time - blinks) * 20) % 2 == 0) continue;
-            drawText(canvas, c.at(i), x, y, alpha * strength);
-        }
+        drawText(canvas, c.above, x, -LINE, PALE * strength);
+        drawText(canvas, c.below, x, LINE, PALE * strength);
+        // Like the original, a word that was just chosen blinks.
+        boolean off = time - blinks < BLINK && c.word.equals(blinking) && (int) ((time - blinks) * 20) % 2 == 0;
+        if (!off) drawText(canvas, c.word, x, 0, strength);
     }
 
     private void drawText(Canvas canvas, String s, float x, float y, float alpha) {
@@ -390,34 +366,21 @@ final class FlowBar extends View {
 
     // Touches
 
-    /** The word that is open or was typed last, for a finger that slides elsewhere. False if there is nothing to choose. */
-    boolean startTurning() {
+    /** The word that is open or was typed last trades places with the one above it. False if there is none. */
+    boolean swipeUp() {
         Column c = open != null ? open : done.isEmpty() ? null : done.get(done.size() - 1);
-        if (c == null || c.all.size() < 2) return false;
+        return c != null && swipe(c, true);
+    }
+
+    private boolean swipe(Column c, boolean up) {
+        // What comes next only just took the place of the last word, which is what is meant.
+        if (c.kind == Column.Kind.NEXT && !done.isEmpty()) c = done.get(done.size() - 1);
+        String word = up ? c.above : c.below;
         release();
-        touched = c;
-        turning = true;
-        postInvalidateOnAnimation();
+        if (word.isEmpty()) return false;
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        take(c, word);
         return true;
-    }
-
-    /** @param by places on the wheel, since the start; above 0 for what is below the word */
-    void turn(float by) {
-        if (!turning) return;
-        turn = by;
-        if (Math.round(turn) != place) {
-            place = Math.round(turn);
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-        }
-        postInvalidateOnAnimation();
-    }
-
-    /** The finger is gone. @param choose whether it chose something */
-    void endTurning(boolean choose) {
-        Column c = touched;
-        String word = choose && turning && c != null ? c.at(place) : "";
-        release();
-        if (!word.isEmpty() && !word.equals(c.word)) take(c, word);
     }
 
     private void take(Column c, String word) {
@@ -429,8 +392,7 @@ final class FlowBar extends View {
     private void release() {
         removeCallbacks(hold);
         touched = null;
-        turning = scrolling = false;
-        turn = place = 0;
+        scrolling = false;
         postInvalidateOnAnimation();
     }
 
@@ -464,6 +426,7 @@ final class FlowBar extends View {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 release();
+                swiped = false;
                 startX = event.getX();
                 startY = event.getY();
                 scrolled = scroll;
@@ -471,12 +434,12 @@ final class FlowBar extends View {
                 if (touched != null) postDelayed(hold, HOLD);
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (!turning && !scrolling && Math.hypot(dx, dy) > MOVED) {
+                if (!scrolling && !swiped && Math.hypot(dx, dy) > MOVED) {
                     removeCallbacks(hold);
-                    turning = touched != null && touched.all.size() > 1 && Math.abs(dy) > Math.abs(dx);
-                    scrolling = !turning;
+                    scrolling = Math.abs(dx) >= Math.abs(dy);
+                    swiped = !scrolling;
+                    if (swiped && touched != null) swipe(touched, dy < 0);
                 }
-                if (turning) turn(-dy / LINE);
                 if (scrolling) {
                     float length = done.isEmpty() ? 0 : done.get(0).x.target + done.get(0).width / 2 + openWidth.target;
                     scroll = Math.max(Math.min(scrolled + dx, length - getWidth() / unit + 2 * MARGIN), 0);
@@ -485,11 +448,10 @@ final class FlowBar extends View {
                 return true;
             case MotionEvent.ACTION_UP:
                 Column c = touched;
-                if (turning) {
-                    if (place == 0 && Math.abs(dy) > FLICK) place = dy < 0 ? 1 : -1;
-                    endTurning(true);
-                } else if (scrolling || c == null) {
+                if (scrolling || swiped || c == null) {
                     release();
+                } else if (Math.abs(dy) > FLICK && Math.abs(dy) > Math.abs(dx)) {
+                    swipe(c, dy < 0);
                 } else {
                     tap(c, (event.getY() / unit) - HEIGHT / 2f);
                 }
@@ -505,8 +467,8 @@ final class FlowBar extends View {
     /** @param y from the middle */
     private void tap(Column c, float y) {
         release();
-        int row = Math.abs(y) < LINE / 2 || c.all.size() < (y < 0 ? 3 : 2) ? 0 : y < 0 ? -1 : 1;
-        if (row != 0 || c.kind == Column.Kind.NEXT) take(c, c.at(row));
+        String word = y < -LINE / 2 && !c.above.isEmpty() ? c.above : y > LINE / 2 && !c.below.isEmpty() ? c.below : c.word;
+        if (!word.equals(c.word) || c.kind == Column.Kind.NEXT) take(c, word);
         else listener.onAsk(c);
     }
 }

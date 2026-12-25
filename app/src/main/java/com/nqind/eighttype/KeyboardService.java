@@ -86,6 +86,8 @@ public final class KeyboardService extends InputMethodService
     }
 
     private final ArrayDeque<Deleted> deleted = new ArrayDeque<>();
+    private final Speed speed = new Speed();
+    private double lifted;  // when the last stroke was done
 
     @Override
     public void onCreate() {
@@ -196,6 +198,7 @@ public final class KeyboardService extends InputMethodService
         CharSequence label = info.actionLabel != null ? info.actionLabel : getTextForImeAction(action);
         keys.setEnter(newLine ? R.drawable.enter : action == EditorInfo.IME_ACTION_SEARCH ? R.drawable.search : action == EditorInfo.IME_ACTION_SEND ? R.drawable.send : 0, label);
         keys.showSymbols(!text && type != InputType.TYPE_NULL);
+        showSpeed();
         startOver();
     }
 
@@ -214,6 +217,7 @@ public final class KeyboardService extends InputMethodService
         super.onFinishInputView(finishing);
         finishWord();
         keys.rest();
+        speed.reset();
         secret = false;
         if (incognito != null) {
             incognito.close();
@@ -286,6 +290,8 @@ public final class KeyboardService extends InputMethodService
     /** Removes the end of the text before the cursor. */
     private void remove(int length) {
         if (length == 0) return;
+        speed.startOver();
+        showSpeed();
         deleted.addLast(new Deleted(before.substring(before.length() - length), now));
         before = before.substring(0, before.length() - length);
         keyboard.resetSpacing();
@@ -304,6 +310,8 @@ public final class KeyboardService extends InputMethodService
 
     private void show(Suggestion[] suggestions) {
         typed = suggestions;
+        if (typed.length > 0) speed.type(lettersOf(typed[0].text), lifted);
+        showSpeed();
         InputConnection field = getCurrentInputConnection();
         if (field != null) field.setComposingText(composing(), 1);
         show();
@@ -326,6 +334,7 @@ public final class KeyboardService extends InputMethodService
     }
 
     private void choose(String text) {
+        speed.finish(lettersOf(text));
         offered = typed;
         typed = new Suggestion[0];
         touchedBefore = touchedAfter = "";
@@ -485,12 +494,18 @@ public final class KeyboardService extends InputMethodService
     }
 
     @Override
-    public boolean onTurn(KeyboardView.Action action, float places) {
-        if (bar.flow == null || !asked.isEmpty()) return false;
-        if (action == KeyboardView.Action.DOWN) return bar.flow.startTurning();
-        if (action == KeyboardView.Action.MOVE) bar.flow.turn(places);
-        else bar.flow.endTurning(action == KeyboardView.Action.UP);
-        return true;
+    public boolean onSwipeUp() {
+        return bar.flow != null && asked.isEmpty() && bar.flow.swipeUp();
+    }
+
+    // Typing speed
+
+    private static int lettersOf(String text) {
+        return text.replace(" ", "").length();
+    }
+
+    private void showSpeed() {
+        if (settings.speed && keys != null) keys.showSpeed(speed.wordsPerMinute(), speed.seconds());
     }
 
     private static Shift next(Shift shift) {
@@ -613,6 +628,7 @@ public final class KeyboardService extends InputMethodService
             closePanel();
             switchPrivate();
         });
+        tiles.add(R.drawable.speed, R.string.speed_button, settings.speed, () -> Settings.set(this, Settings.SPEED, !settings.speed));
         tiles.add(R.drawable.words, R.string.my_words, false, () -> open(WordsActivity.class));
         tiles.add(R.drawable.settings, R.string.settings, false, () -> open(SettingsActivity.class));
         tiles.add(R.drawable.keyboard, R.string.other_keyboard, false, () -> getSystemService(InputMethodManager.class).showInputMethodPicker());
@@ -779,6 +795,7 @@ public final class KeyboardService extends InputMethodService
         if (keyboard.isTouching()) return;  // there is more to come
         if (strokesChanged) {
             strokesChanged = false;
+            lifted = now;
             update();
             float needed = keyboard.pauseNeeded();
             wordEnds = needed < 0 ? Double.MAX_VALUE : now + needed;
@@ -851,6 +868,7 @@ public final class KeyboardService extends InputMethodService
 
     private void showPecked(String word) {
         wordEnds = Double.MAX_VALUE;
+        lifted = now;
         show(word.isEmpty() ? new Suggestion[0] : new Suggestion[] {new Suggestion(word, 0, true)});
     }
 
@@ -884,6 +902,9 @@ public final class KeyboardService extends InputMethodService
         }
         asked = "";
         finishWord();
+        speed.type(1, now);
+        speed.finish(1);
+        showSpeed();
         apply(keyboard.insertCharacter(before, text));
         if (".?!".contains(text)) {
             endSentence(text.charAt(0));
