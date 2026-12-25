@@ -23,7 +23,7 @@ how much each is active.
 - [x] The word as a curve through its keys, drawn from start to end under the letters
 - [x] Edges that light up around the finger
 - [x] A theme like Nintype's first one, light and dark, with thin round letters
-- [ ] Measure on the owner's phone whether Canvas keeps up with 120 Hz. OpenGL ES only if it does not
+- [ ] Canvas keeps up with 60 Hz on the owner's Pixel 9a (fewer than 1 % late frames). Measure at 120 Hz, too; OpenGL ES only if that is too much
 - [ ] The top bar like Nintype's: the text scrolls by, other words above and below the last one, choose by sliding
 - [ ] Rainbow, shine, wind behind the curve when typing fast; sounds that follow the finger
 - [ ] Jiggle for the curve and the rings as well

@@ -207,6 +207,11 @@ public final class SwipeKeyboard implements AutoCloseable {
         clear(handle);
     }
 
+    /** Forgets it, but not the stroke that startedNewWord() found. For strokes that are over and mean nothing. */
+    public void nextWord() {
+        nextWord(handle);
+    }
+
     // Words. Best called when no finger is down any more.
 
     public Suggestion[] suggestions(int most, double now) {
@@ -402,6 +407,7 @@ public final class SwipeKeyboard implements AutoCloseable {
     private static native int moveChoice(long handle, float x, float y);
     private static native String finishChoice(long handle, int pointer, double time);
     private static native void clear(long handle);
+    private static native void nextWord(long handle);
     private static native String[] suggestions(long handle, int most, double now, float[] scores);
     private static native String[] completions(long handle, int most, double now);
     private static native String[] nextPhrases(long handle, int most);

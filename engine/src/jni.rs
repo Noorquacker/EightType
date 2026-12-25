@@ -166,6 +166,10 @@ methods! {
         k.composer.engine.clear();
         Ok(())
     }
+    "nextWord" "(J)V" |_env, k| -> () {
+        k.composer.engine.next_word();
+        Ok(())
+    }
     "undo" "(J)Z" |_env, k| -> jboolean { Ok(k.composer.undo().into()) }
     // The scores are pairs: the score, and 1 for the letters that were tapped.
     "suggestions" "(JID[F)[Ljava/lang/String;" |env, k, most: jint, now: jdouble, scores: JFloatArray<'l>| -> JObjectArray<'l> {

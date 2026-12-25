@@ -312,6 +312,13 @@ public final class KeyboardService extends InputMethodService
 
     private void finishWord() {
         if (typed.length > 0) choose(typed[0].text);
+        else if (!keyboard.isTouching()) forgetStrokes();
+    }
+
+    /** Or strokes that mean nothing would spoil all that follows. */
+    private void forgetStrokes() {
+        keyboard.nextWord();
+        if (keys != null) keys.forgetStrokes();
     }
 
     private boolean afterApostrophe() {

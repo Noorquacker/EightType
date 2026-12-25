@@ -74,6 +74,11 @@ final class WordCurve {
         word.way.addPath(path);
     }
 
+    void forgetStrokes() {
+        word.way.reset();
+        word.slid = false;
+    }
+
     /** @param text the word that the strokes stand for so far, or "" if it is done */
     void show(String text, double now) {
         if (settings.curve.equals("off") || word.text.equals(text)) return;

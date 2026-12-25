@@ -131,6 +131,11 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         start();
     }
 
+    /** There is no word for them. */
+    void forgetStrokes() {
+        if (curve != null) curve.forgetStrokes();
+    }
+
     void choose(int index) {
         if (chosen == index) return;
         chosen = index;

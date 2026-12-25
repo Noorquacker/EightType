@@ -104,6 +104,13 @@ public final class SwipeKeyboardTest {
             check(k.suggestions(1, now)[0].text.equals("FOX"), "caps lock");
             k.clear();
             check(k.suggestions(1, now).length == 0, "clear");
+            // Strokes that mean nothing do not spoil the next word.
+            swipe(k, "zqpmwoxk");
+            check(k.suggestions(1, now).length == 0, "nonsense");
+            k.nextWord();
+            swipe(k, "fox");
+            check(k.suggestions(1, now)[0].text.equals("FOX"), "a word after nonsense");
+            k.clear();
             check(k.insertWord("", "Hi").insert.equals("Hi") && k.insertWord("Hi", "you").insert.equals(" you"), "spaces");
             check(k.needsSpace("Hi you", "it") && !k.needsSpace("Hi you ", "it"), "needs a space");
             check(!k.needsSpace("Hi John", "\u2019s") && k.needsSpace("Hi John", "\u2019cause"), "endings belong to the word before");
