@@ -15,7 +15,8 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 - **An apostrophe right of the L**, to swipe or tap through: it's, don't, we'll.
 - **Learning.** New words after some use, what you usually correct, and which words follow each other. Hold a suggestion to favorite it, rate it
   or never see it again. *My words* lists everything and saves it to a file.
-- **A top bar** with suggestions as a list or in three slots, and a menu: emoji, clipboard, text editing, private mode.
+- **A top bar where the text flows by**, each word with what else it could have been above and below. Drag a word up or down, or slide up
+  from the space bar, to change it, also further back. Or have three slots, or a list. And a menu: emoji, clipboard, text editing, private mode.
 - **It moves.** Keys lean toward the finger, their edges light up, fingers leave a trail and rings, and the word is drawn as a curve through
   its letters. Each of these has its strength, or can be off.
 - **Settings that show at once** on the keyboard: themes, colors, height, number row, vibration and more.
@@ -25,7 +26,7 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 
 Get the APK from [Releases](https://github.com/Noorquacker/EightType/releases), open EightType, and follow the two steps at the top. Android 7 or later.
 
-If you came from Nintype, *Three slots* in the settings makes the top bar more like it. Look at *Motion*, too.
+If you came from Nintype, look at *Words in the top bar* and *Motion* in the settings.
 
 ## Build
 

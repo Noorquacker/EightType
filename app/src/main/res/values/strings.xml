@@ -48,8 +48,8 @@
     <string name="quotes">Curly quotes</string>
     <string name="hold">Long press after</string>
     <string name="top_bar">Top bar</string>
-    <string name="slots">Three slots</string>
-    <string name="slots_about">Like Nintype: another word, the word, a longer one. Otherwise a list to scroll.</string>
+    <string name="bar">Words in the top bar</string>
+    <string name="bar_height">Height of the top bar</string>
     <string name="phrases">Next words</string>
     <string name="phrases_about">Offer phrases that you typed before</string>
     <string name="my_words">My words</string>

@@ -27,7 +27,13 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
 
         void onBackspace(Action action, float x, float y, float keyWidth);
 
-        /** The space bar is dragged. */
+        /**
+         * A finger slides up from the space bar. With DOWN, whether there is a word that it can turn into others.
+         * @param places so many of them further
+         */
+        boolean onTurn(Action action, float places);
+
+        /** The space bar is dragged elsewhere. */
         void onCursor(Action action, float x, float y, float keyWidth, float keyHeight);
 
         void onKey(Kind key, String text, double time);
@@ -40,14 +46,14 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private static final String[] SYMBOLS = {"1234567890", "@#$_&-+()/", "*\"':;!?"}, MORE = {"~`|•√π÷×¶∆", "£€¢¥^={}[]", "%\\<>©™✓"};
     private static final String DIGITS = "1234567890";
     private static final double FLASH = 0.2;
-    private static final float TICK = 20;  // units; see KeyPainter
+    private static final float TICK = 20, TURN = 30, SLIDE = 16;  // units; see KeyPainter. The last one is where a tap ends.
 
     /** What a finger does belongs to the key it went down on. */
     private static final class Finger {
         final KeyBox key;
         final float startX, startY;
         float x, y, untilTick;
-        boolean dragged;
+        boolean dragged, turning;
 
         Finger(KeyBox key, float x, float y) {
             this.key = key;
@@ -294,12 +300,24 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             listener.onSymbol(action, pointer, b.text, x, y, time);
         } else if (b.kind == Kind.BACKSPACE) {
             listener.onBackspace(action, x, y, getWidth() / 10f);
-        } else if (b.kind == Kind.SPACE && (finger.dragged || (action == Action.MOVE && Math.hypot(x - finger.startX, y - finger.startY) > getWidth() * 0.03f))) {
+        } else if (finger.turning) {
+            listener.onTurn(action, turned(finger, y));
+        } else if (b.kind == Kind.SPACE && (finger.dragged || (action == Action.MOVE && Math.hypot(x - finger.startX, y - finger.startY) > SLIDE * painter.unit))) {
+            // Up is for other words, everything else moves the cursor.
+            if (!finger.dragged && finger.startY - y > 2 * Math.abs(x - finger.startX) && listener.onTurn(Action.DOWN, 0)) {
+                finger.turning = true;
+                return;
+            }
             listener.onCursor(finger.dragged ? action : Action.DOWN, x, y, getWidth() / 10f, getHeight() / rows());
             finger.dragged = true;
         } else if (action == Action.UP) {
             listener.onKey(b.kind, b.text, time);
         }
+    }
+
+    private float turned(Finger finger, float y) {
+        float by = (finger.startY - y) / painter.unit;
+        return Math.signum(by) * Math.max(Math.abs(by) - SLIDE, 0) / TURN;
     }
 
     private void leaveTraces(Finger finger, Action action, int pointer, float x, float y, double time) {

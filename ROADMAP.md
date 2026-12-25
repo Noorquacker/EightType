@@ -9,7 +9,7 @@ The goal: somebody who loved Nintype can switch without missing it. In order of 
 - [ ] When the phone stalls for 50 ms or more in the middle of a swipe, the finger seems to rest, and "and" may become "ABCs"
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
       layouts with other letters (ñ)
-- [ ] Choose suggestions by sliding on the space bar
+- [x] Choose suggestions by sliding on the space bar
 - [ ] The space bar's flash that shows when a pause ends the word: could follow the typing rhythm. Ask the owner what he meant by "averaged out"
 - [ ] A current Gradle plugin (8.5.1 or later aligns libraries for 16 KB pages by itself), target the current Android
 
@@ -25,7 +25,8 @@ how much each is active.
 - [x] Edges that light up around the finger
 - [x] A theme like Nintype's first one, light and dark, with thin round letters
 - [x] Canvas keeps up with 120 Hz on a Pixel 9a: fewer than 1 % late frames, so no OpenGL ES
-- [ ] The top bar like Nintype's: the text scrolls by, other words above and below the last one, choose by sliding
+- [x] The top bar like Nintype's: the text flows by, other words above and below each, choose by sliding
+- [ ] Merge two words, or split one, in the bar; its chooser with capitals and scores
 - [ ] Rainbow, shine, wind behind the curve when typing fast; sounds that follow the finger
 - [ ] Jiggle for the curve and the rings as well
 

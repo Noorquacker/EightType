@@ -104,6 +104,13 @@ public final class SwipeKeyboardTest {
             check(k.suggestions(1, now)[0].text.equals("FOX"), "caps lock");
             k.clear();
             check(k.suggestions(1, now).length == 0, "clear");
+            swipe(k, "fox");
+            float[] f = center('f');
+            k.down(1, f[0], f[1], now);
+            check(k.letters()[0] >= 3 && k.letters()[1] == 1, "letters " + Arrays.toString(k.letters()));
+            k.cancel(1);
+            k.clear();
+            check(k.letters()[0] == 0 && k.letters()[1] == 0, "no letters");
             // Strokes that mean nothing do not spoil the next word.
             swipe(k, "zqpmwoxk");
             check(k.suggestions(1, now).length == 0, "nonsense");

@@ -8,6 +8,8 @@
     <string-array name="accents_values" translatable="false"><item>blue</item><item>green</item><item>orange</item><item>red</item><item>pink</item><item>purple</item><item>system</item></string-array>
     <string-array name="vibrations"><item>Like the system</item><item>Off</item><item>Light</item><item>Strong</item></string-array>
     <string-array name="vibrations_values" translatable="false"><item>system</item><item>off</item><item>light</item><item>strong</item></string-array>
+    <string-array name="bars"><item>Flowing text: drag a word up or down for others</item><item>Three slots, like the older Nintype</item><item>A list to scroll</item></string-array>
+    <string-array name="bars_values" translatable="false"><item>flow</item><item>slots</item><item>list</item></string-array>
     <string-array name="curves"><item>Colorful</item><item>One color</item><item>Thin</item><item>Off</item></string-array>
     <string-array name="curves_values" translatable="false"><item>colorful</item><item>plain</item><item>thin</item><item>off</item></string-array>
 </resources>

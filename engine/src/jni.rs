@@ -166,6 +166,11 @@ methods! {
         k.composer.engine.clear();
         Ok(())
     }
+    // In the strokes that are done, and under the fingers
+    "letters" "(J)[I" |env, k| -> JIntArray<'l> {
+        let (done, now) = k.composer.engine.letters();
+        ints(env, &[done as jint, now as jint])
+    }
     "nextWord" "(J)V" |_env, k| -> () {
         k.composer.engine.next_word();
         Ok(())

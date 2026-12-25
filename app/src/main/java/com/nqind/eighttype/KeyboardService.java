@@ -7,7 +7,6 @@ import android.content.res.Configuration;
 import android.inputmethodservice.InputMethodService;
 import android.os.SystemClock;
 import android.text.InputType;
-import android.util.TypedValue;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.View;
@@ -18,7 +17,9 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
 import com.nqind.eighttype.engine.SwipeKeyboard;
 import com.nqind.eighttype.engine.SwipeKeyboard.BackspaceStep;
@@ -31,8 +32,8 @@ import com.nqind.eighttype.engine.SwipeKeyboard.Suggestion;
  * punctuation mark or a pause ends it.
  */
 public final class KeyboardService extends InputMethodService
-        implements KeyboardView.Listener, EmojiPanel.Listener, EditPanel.Listener, SharedPreferences.OnSharedPreferenceChangeListener {
-    private static final int CONTEXT = 200, SHOWN = 6;
+        implements KeyboardView.Listener, FlowBar.Listener, EmojiPanel.Listener, EditPanel.Listener, SharedPreferences.OnSharedPreferenceChangeListener {
+    private static final int CONTEXT = 200, SHOWN = 6, SHOWN_WORDS = 15;
     private static final double RESTORABLE = 8;  // seconds
     private static final int NONE = -1;
     private static final String PUNCTUATION = "?!'\"-:;@";  // on the period key
@@ -68,6 +69,7 @@ public final class KeyboardService extends InputMethodService
     private boolean pecking;  // letters are taken as they are tapped, without corrections
     private boolean capitalNext;  // in the middle of a word that is pecked
     private String asked = "";  // the word that the bar is about
+    private FlowBar.Column askedColumn;  // where it is, if it can be changed
     private int lastPointer = NONE, choosing = NONE;  // the finger that is held down
     private String[] choices;
     private int chosen;
@@ -133,7 +135,7 @@ public final class KeyboardService extends InputMethodService
 
     @Override
     public View onCreateInputView() {
-        bar = new TopBar(this, settings, colors);
+        bar = new TopBar(this, settings, colors, this);
         bar.addButton(R.drawable.menu, R.string.menu, true, () -> togglePanel(TilePanel.class));
         peckButton = bar.addButton(R.drawable.peck, R.string.peck, false, this::switchPecking);
         keys = new KeyboardView(this, this, settings, colors, new Feedback(this, settings));
@@ -146,7 +148,7 @@ public final class KeyboardService extends InputMethodService
         visible.setOrientation(LinearLayout.VERTICAL);
         visible.setBackground(new Fabric(colors));
         visible.setClipChildren(false);
-        visible.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(TopBar.HEIGHT)));
+        visible.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, bar.height(getResources().getDisplayMetrics())));
         visible.addView(area);
         column = visible;
         // The choices of a long press reach above it.
@@ -166,10 +168,6 @@ public final class KeyboardService extends InputMethodService
         column.getLocationInWindow(at);
         insets.contentTopInsets = insets.visibleTopInsets = at[1];
         insets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE;
-    }
-
-    private int dp(float size) {
-        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, size, getResources().getDisplayMetrics()));
     }
 
     @Override
@@ -383,10 +381,14 @@ public final class KeyboardService extends InputMethodService
         keys.showWord(typed.length > 0 && !pecking ? typed[0].text : "");
         bar.setOn(peckButton, pecking);
         bar.clear();
+        bar.setFlowing(asked.isEmpty() || plain);
+        if (bar.flow != null && (asked.isEmpty() || plain)) showFlow();
         if (plain) return;
         if (!asked.isEmpty()) {
             showWord();
-        } else if (settings.slots) {
+        } else if (bar.flow != null) {
+            return;
+        } else if (settings.bar.equals("slots")) {
             showSlots();
         } else if (typed.length > 0) {
             for (Suggestion s : typed) offer(s.text, true, () -> choose(s.text));
@@ -409,6 +411,86 @@ public final class KeyboardService extends InputMethodService
         boolean begun = typed.length > 0 || !pecking && !plain && keyboard.isTouching();
         Shift shift = begun && keyboard.shift() == Shift.NEXT ? Shift.NONE : keyboard.shift();
         keys.setShift(shiftWaiting ? next(shift) : shift);
+    }
+
+    // The flowing text
+
+    private void showFlow() {
+        FlowBar.Column open = null, next = null;
+        if (typed.length > 0) {
+            List<String> others = new ArrayList<>();
+            for (int i = 1; i < typed.length; ++i) others.add(typed[i].text);
+            others.addAll(Math.min(2, others.size()), Arrays.asList(keyboard.completions(3, now)));
+            open = new FlowBar.Column(FlowBar.Column.Kind.OPEN, before.length(), before.length(), typed[0].text, "", others);
+        } else if (settings.phrases && !plain && touchedAfter.isEmpty()) {
+            List<String> phrases = Arrays.asList(keyboard.nextPhrases(3));
+            if (!phrases.isEmpty()) next = new FlowBar.Column(FlowBar.Column.Kind.NEXT, before.length(), before.length(), phrases.get(0), "", phrases.subList(1, phrases.size()));
+        }
+        boolean gap = !plain && keyboard.needsSpace(before, typed.length > 0 ? typed[0].text : "a");
+        boolean inside = typed.length == 0 && !touchedAfter.isEmpty();  // the cursor is in a word
+        bar.flow.show(plain ? new ArrayList<>() : columns(), open, next, gap, inside ? touchedBefore.length() : -1);
+        bar.flow.setLetters(typed.length > 0 ? keyboard.letters()[0] : 0, 0);
+    }
+
+    /** The last words before the cursor, of its paragraph, with all that is between them. */
+    private List<FlowBar.Column> columns() {
+        List<FlowBar.Column> all = new ArrayList<>();
+        int at = before.length(), line = before.lastIndexOf('\n') + 1;
+        while (at > line && all.size() < SHOWN_WORDS) {
+            int end = at;
+            while (end > line && !isPartOfWord(before.charAt(end - 1))) --end;
+            String after = before.substring(end, at);
+            int start = Math.max(startOfWord(before.substring(0, end)), line);
+            String word = before.substring(start, end) + (at == before.length() && after.isEmpty() ? touchedAfter : "");
+            List<String> others = word.isEmpty() ? new ArrayList<>() : Arrays.asList(keyboard.suggestionsFor(word));
+            all.add(0, new FlowBar.Column(FlowBar.Column.Kind.DONE, start, end, word, after, others));
+            at = start;
+        }
+        return all;
+    }
+
+    @Override
+    public void onChoose(FlowBar.Column column, String text) {
+        now = System.currentTimeMillis() / 1000.0;
+        asked = "";
+        if (column.kind != FlowBar.Column.Kind.DONE) choose(text);
+        else if (column.end == before.length() && !touchedAfter.isEmpty()) changeTouched(text);
+        else change(column, text);
+    }
+
+    /** A word further back. The one that is open stays open. */
+    private void change(FlowBar.Column column, String text) {
+        InputConnection field = getCurrentInputConnection();
+        if (field == null || column.end > before.length() || !before.substring(column.start, column.end).equals(column.word)) return;
+        String tail = before.substring(column.end);
+        int length = before.length() - column.start;
+        before = before.substring(0, column.start) + text + tail;
+        keyboard.replace(column.word, text, now);
+        if (tail.trim().isEmpty() && lastWord.equals(column.word)) lastWord = text;
+        touchedBefore = "";
+        field.beginBatchEdit();
+        field.deleteSurroundingText(length, 0);  // not the word that is composed
+        field.commitText(text + tail, 1);  // takes its place
+        if (typed.length > 0) field.setComposingText(composing(), 1);
+        field.endBatchEdit();
+        show();
+    }
+
+    @Override
+    public void onAsk(FlowBar.Column column) {
+        now = System.currentTimeMillis() / 1000.0;
+        ask(column.word);
+        askedColumn = column;
+        show();
+    }
+
+    @Override
+    public boolean onTurn(KeyboardView.Action action, float places) {
+        if (bar.flow == null || !asked.isEmpty()) return false;
+        if (action == KeyboardView.Action.DOWN) return bar.flow.startTurning();
+        if (action == KeyboardView.Action.MOVE) bar.flow.turn(places);
+        else bar.flow.endTurning(action == KeyboardView.Action.UP);
+        return true;
     }
 
     private static Shift next(Shift shift) {
@@ -455,11 +537,14 @@ public final class KeyboardService extends InputMethodService
 
     private void ask(String word) {
         asked = word;
+        askedColumn = null;
         show();
     }
 
     private void showWord() {
         bar.add("‹ " + asked + ": " + about(this, keyboard.wordStatus(asked)), true, () -> ask(""), null);
+        FlowBar.Column column = askedColumn;
+        if (column != null) for (String s : column.others()) bar.add(s, false, () -> onChoose(column, s), null);
         rating("▲", Rating.UP, asked);
         rating("▼", Rating.DOWN, asked);
         rating(getString(R.string.favorite), Rating.FAVORITE, asked);
@@ -962,6 +1047,10 @@ public final class KeyboardService extends InputMethodService
     @Override
     public void onFrame(double time, float elapsed) {
         keyboard.frame(time);
+        if (bar.flow != null && !plain && !pecking) {
+            int[] letters = keyboard.letters();
+            bar.flow.setLetters(letters[0], letters[1]);
+        }
         if (choosing == NONE && keyboard.isHeld(lastPointer, settings.hold)) startChoices();
         BackspaceStep[] steps = keyboard.backspaceFrame(elapsed);
         if (steps.length > 0) {

@@ -3,6 +3,7 @@ package com.nqind.eighttype;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.HorizontalScrollView;
@@ -12,15 +13,17 @@ import android.widget.TextView;
 
 /** Above the keys: a menu on the left, words in the middle, buttons on the right. */
 final class TopBar extends LinearLayout {
-    static final int HEIGHT = 48;  // dp
+    private static final int HEIGHT = 48;  // dp
 
     private final Settings settings;
     private final Colors colors;
+    final FlowBar flow;  // null for the other kinds of bars
     private final HorizontalScrollView scroll;
     private final LinearLayout strip;
     private final int margin;
 
-    TopBar(Context context, Settings settings, Colors colors) {
+    /** @param listener for the flowing text */
+    TopBar(Context context, Settings settings, Colors colors, FlowBar.Listener listener) {
         super(context);
         this.settings = settings;
         this.colors = colors;
@@ -31,6 +34,21 @@ final class TopBar extends LinearLayout {
         scroll.setFillViewport(true);
         scroll.addView(strip);
         addView(scroll, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
+        flow = settings.bar.equals("flow") ? new FlowBar(context, settings, colors, listener) : null;
+        if (flow != null) addView(flow, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
+    }
+
+    /** Flowing text has as much room as in Nintype, where a row of keys is 54 units high. Less in landscape */
+    int height(DisplayMetrics screen) {
+        float flowing = Math.min(settings.rowHeight(screen) * FlowBar.HEIGHT / 54, screen.heightPixels * 0.11f);
+        return Math.round(settings.barHeight * (flow == null ? HEIGHT * screen.density : flowing));
+    }
+
+    /** Whether to show the flowing text, or what is added here. */
+    void setFlowing(boolean on) {
+        if (flow == null) return;
+        flow.setVisibility(on ? VISIBLE : GONE);
+        scroll.setVisibility(on ? GONE : VISIBLE);
     }
 
     /** At one of the ends. */

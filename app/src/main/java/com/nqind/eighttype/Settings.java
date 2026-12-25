@@ -10,10 +10,12 @@ import android.util.DisplayMetrics;
 final class Settings {
     static final String AUTOSPACE = "pauses", PECK = "peck";
 
-    final boolean autospace, peck, curlyQuotes, phrases, slots, borders, hints, numberRow, sound, ticks, clipboard;
+    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, sound, ticks, clipboard;
     final float pause, hold;  // seconds
+    final float barHeight;  // 1 is usual
     private final float height;  // of a row, as a part of the keyboard's width
     private final int rows;
+    final String bar;  // "flow", "slots" or "list"
     final String capitals, theme, accent, vibration;
 
     // What moves
@@ -34,7 +36,9 @@ final class Settings {
         capitals = s.getString("capitals", "field");
         curlyQuotes = s.getBoolean("quotes", true);
         phrases = s.getBoolean("phrases", true);
-        slots = s.getBoolean("slots", false);
+        // Before 0.0.4 there was only a switch for the slots.
+        if (s.contains("slots")) s.edit().putString("bar", s.getBoolean("slots", false) ? "slots" : "flow").remove("slots").apply();
+        bar = s.getString("bar", "flow");
         theme = s.getString("theme", "classic");
         accent = s.getString("accent", "blue");
         borders = s.getBoolean("borders", true);
@@ -49,6 +53,7 @@ final class Settings {
         ticks = s.getBoolean("ticks", false);
         numberRow = s.getBoolean("numbers", false);
         height = s.getInt("height", 170) / 1000f;
+        barHeight = s.getInt("bar_height", 100) / 100f;
         rows = numberRow ? 5 : 4;
         vibration = s.getString("vibration", "system");
         sound = s.getBoolean("sound", false);

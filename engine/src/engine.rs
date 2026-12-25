@@ -162,6 +162,13 @@ impl Engine {
         !self.touches.is_empty()
     }
 
+    /// How many letters the word may have so far: in the strokes that are done, and under the fingers. A guess, to show that
+    /// something is happening
+    pub fn letters(&self) -> (usize, usize) {
+        let done = self.strokes.iter().map(|s| s.points.len()).sum();
+        (done, self.touches.values().map(|t| t.points().count()).sum())
+    }
+
     pub fn touch(&self, id: i32) -> Option<&StrokeSampler> {
         self.touches.get(&id)
     }

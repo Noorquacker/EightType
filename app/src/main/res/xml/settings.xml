@@ -9,7 +9,8 @@
         <com.nqind.eighttype.SliderPreference android:key="hold" android:title="@string/hold" android:defaultValue="340" least="200" most="800" step="20" unit="ms" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/top_bar">
-        <SwitchPreference android:key="slots" android:title="@string/slots" android:summary="@string/slots_about" android:defaultValue="false" />
+        <ListPreference android:key="bar" android:title="@string/bar" android:summary="%s" android:defaultValue="flow" android:entries="@array/bars" android:entryValues="@array/bars_values" />
+        <com.nqind.eighttype.SliderPreference android:key="bar_height" android:title="@string/bar_height" android:defaultValue="100" least="60" most="120" step="5" unit="%" />
         <SwitchPreference android:key="phrases" android:title="@string/phrases" android:summary="@string/phrases_about" android:defaultValue="true" />
         <Preference android:key="words" android:title="@string/my_words" android:summary="@string/my_words_about" />
         <SwitchPreference android:key="clipboard" android:title="@string/clipboard" android:summary="@string/clipboard_about" android:defaultValue="true" />

@@ -27,6 +27,7 @@ what they say.
 | `engine/src/jni.rs`, `engine/android/` | The native methods, and `SwipeKeyboard.java`, the only class the app needs to know |
 | `app/.../KeyboardService.java` | The input method: what is typed, the bar, panels, modes |
 | `app/.../KeyboardView.java` | Keys: layout, touches, the frames, and in which order things are drawn |
+| `app/.../TopBar.java`, `FlowBar.java` | The bar: the flowing text of Nintype (`FlowBar`), or slots, or a list |
 | `app/.../KeyPainter.java`, `KeyMesh.java`, `Pulls.java` | Keys as pictures that bend: `Pulls` says how far each point moves, the mesh does it |
 | `app/.../FingerPainter.java`, `WordCurve.java`, `Fabric.java` | Trail, disc and rings; the word as a curve; the background |
 | `app/.../Settings.java`, `res/xml/settings.xml` | A setting is a line in each, and a string |

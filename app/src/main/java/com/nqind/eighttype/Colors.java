@@ -17,7 +17,7 @@ final class Colors {
     /** Of a key that is pressed or on */
     final int pressed;
     /** Of the letters of a word, in turn */
-    final int[] palette = {0xfff0502a, 0xff7cb800, 0xff0aa0ea};
+    final int[] palette = {0xfff0502a, 0xff7cb800, 0xff0aa0ea, 0xfffbb30c};
 
     Colors(Context context, Settings settings) {
         boolean night = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;

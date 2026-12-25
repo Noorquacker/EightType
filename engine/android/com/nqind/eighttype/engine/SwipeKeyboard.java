@@ -207,6 +207,11 @@ public final class SwipeKeyboard implements AutoCloseable {
         clear(handle);
     }
 
+    /** How many letters the word seems to have so far: [0] in the strokes that are done, [1] under the fingers. To show progress. */
+    public int[] letters() {
+        return letters(handle);
+    }
+
     /** Forgets it, but not the stroke that startedNewWord() found. For strokes that are over and mean nothing. */
     public void nextWord() {
         nextWord(handle);
@@ -408,6 +413,7 @@ public final class SwipeKeyboard implements AutoCloseable {
     private static native String finishChoice(long handle, int pointer, double time);
     private static native void clear(long handle);
     private static native void nextWord(long handle);
+    private static native int[] letters(long handle);
     private static native String[] suggestions(long handle, int most, double now, float[] scores);
     private static native String[] completions(long handle, int most, double now);
     private static native String[] nextPhrases(long handle, int most);
