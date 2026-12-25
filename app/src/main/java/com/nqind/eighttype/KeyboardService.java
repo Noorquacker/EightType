@@ -233,7 +233,9 @@ public final class KeyboardService extends InputMethodService
         // This is late, so what the field says now is compared, not what it said then.
         InputConnection field = getCurrentInputConnection();
         CharSequence text = field == null ? null : field.getTextBeforeCursor(CONTEXT, 0);
-        if (text == null || text.toString().endsWith(tail(before + composing(), 20)) && (text.length() > 0 || before.isEmpty())) return;
+        if (text == null) return;
+        String known = before + composing();
+        if (known.length() < 20 ? known.contentEquals(text) : text.toString().endsWith(tail(known, 20))) return;
         startOver();
     }
 
@@ -335,6 +337,7 @@ public final class KeyboardService extends InputMethodService
 
     private void choose(String text) {
         speed.finish(lettersOf(text));
+        String pecked = pecking && typed.length > 0 ? typed[0].text : "";
         offered = typed;
         typed = new Suggestion[0];
         touchedBefore = touchedAfter = "";
@@ -343,6 +346,8 @@ public final class KeyboardService extends InputMethodService
         if (ending) {  // nothing to learn from
             keyboard.clear();
             keyboard.setTextBefore(before, now);
+        } else if (!pecked.isEmpty()) {
+            keyboard.commitPecked(pecked, text, now);
         } else {
             keyboard.commit(text, now);
         }
@@ -370,7 +375,7 @@ public final class KeyboardService extends InputMethodService
         InputConnection field = getCurrentInputConnection();
         if (field == null) return;
         int start = touchedBefore.length(), end = touchedAfter.length();
-        keyboard.replace(touchedBefore + touchedAfter, text, now);
+        keyboard.replace(touchedBefore + touchedAfter, text, 0, now);
         touchedBefore = text;
         touchedAfter = "";
         before = before.substring(0, before.length() - start);
@@ -409,7 +414,7 @@ public final class KeyboardService extends InputMethodService
                 for (Suggestion s : offered) if (!s.text.equals(lastWord)) offer(s.text, false, () -> chooseInstead(s.text));
             } else {
                 String touched = touchedBefore + touchedAfter;
-                for (String s : keyboard.suggestionsFor(touched)) if (!s.equals(touched)) offer(s, false, () -> changeTouched(s));
+                for (String s : keyboard.suggestionsFor(touched, 0)) if (!s.equals(touched)) offer(s, false, () -> changeTouched(s));
             }
             if (settings.phrases) for (String s : keyboard.nextPhrases(3)) offer(s + " …", true, () -> choose(s));
         }
@@ -425,19 +430,17 @@ public final class KeyboardService extends InputMethodService
     // The flowing text
 
     private void showFlow() {
-        FlowBar.Column open = null, next = null;
+        FlowBar.Column open = null;
         if (typed.length > 0) {
             List<String> others = new ArrayList<>();
             for (int i = 1; i < typed.length; ++i) others.add(typed[i].text);
             others.addAll(Math.min(2, others.size()), Arrays.asList(keyboard.completions(3, now)));
-            open = new FlowBar.Column(FlowBar.Column.Kind.OPEN, before.length(), before.length(), typed[0].text, "", others);
-        } else if (settings.phrases && !plain && touchedAfter.isEmpty()) {
-            List<String> phrases = Arrays.asList(keyboard.nextPhrases(3));
-            if (!phrases.isEmpty()) next = new FlowBar.Column(FlowBar.Column.Kind.NEXT, before.length(), before.length(), phrases.get(0), "", phrases.subList(1, phrases.size()));
+            if (others.size() < 2) others.addAll(Arrays.asList(keyboard.suggestionsFor(typed[0].text, 0)));
+            open = new FlowBar.Column(FlowBar.Column.Kind.OPEN, before.length(), before.length(), typed[0].text, "", others, 0);
         }
         boolean gap = !plain && keyboard.needsSpace(before, typed.length > 0 ? typed[0].text : "a");
         boolean inside = typed.length == 0 && !touchedAfter.isEmpty();  // the cursor is in a word
-        bar.flow.show(plain ? new ArrayList<>() : columns(), open, next, gap, inside ? touchedBefore.length() : -1);
+        bar.flow.show(plain ? new ArrayList<>() : columns(), open, gap, inside ? touchedBefore.length() : -1);
         bar.flow.setLetters(typed.length > 0 ? keyboard.letters()[0] : 0, 0);
     }
 
@@ -451,8 +454,10 @@ public final class KeyboardService extends InputMethodService
             String after = before.substring(end, at);
             int start = Math.max(startOfWord(before.substring(0, end)), line);
             String word = before.substring(start, end) + (at == before.length() && after.isEmpty() ? touchedAfter : "");
-            List<String> others = word.isEmpty() ? new ArrayList<>() : Arrays.asList(keyboard.suggestionsFor(word));
-            all.add(0, new FlowBar.Column(FlowBar.Column.Kind.DONE, start, end, word, after, others));
+            int later = 0;
+            for (FlowBar.Column c : all) if (c.word.equalsIgnoreCase(word)) ++later;
+            List<String> others = word.isEmpty() ? new ArrayList<>() : Arrays.asList(keyboard.suggestionsFor(word, later));
+            all.add(0, new FlowBar.Column(FlowBar.Column.Kind.DONE, start, end, word, after, others, later));
             at = start;
         }
         return all;
@@ -474,7 +479,7 @@ public final class KeyboardService extends InputMethodService
         String tail = before.substring(column.end);
         int length = before.length() - column.start;
         before = before.substring(0, column.start) + text + tail;
-        keyboard.replace(column.word, text, now);
+        keyboard.replace(column.word, text, column.later, now);
         if (tail.trim().isEmpty() && lastWord.equals(column.word)) lastWord = text;
         touchedBefore = "";
         field.beginBatchEdit();

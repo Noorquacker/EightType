@@ -252,17 +252,23 @@ public final class SwipeKeyboard implements AutoCloseable {
         commit(handle, 1, text, now);
     }
 
+    /** The same for a word that was typed letter by letter without the engine. The text may be another one. */
+    public void commitPecked(String pecked, String text, double now) {
+        commitPecked(handle, pecked, text, now);
+    }
+
     /**
-     * For a word further back that the cursor is put on: what else it could have been. The word itself comes first; empty if it
-     * was not typed here lately. Works after setTextBefore().
+     * What any word in the text could be instead; it comes first itself. If it was typed here lately, that is what it was
+     * suggested with.
+     * @param later how often the same word comes again after it
      */
-    public String[] suggestionsFor(String written) {
-        return suggestionsFor(handle, written);
+    public String[] suggestionsFor(String written, int later) {
+        return suggestionsFor(handle, written, later);
     }
 
     /** One of suggestionsFor() is chosen. The text around does not change. */
-    public void replace(String from, String to, double now) {
-        replace(handle, from, to, now);
+    public void replace(String from, String to, int later, double now) {
+        replace(handle, from, to, later, now);
     }
 
     /** The word committed last is deleted. */
@@ -436,8 +442,9 @@ public final class SwipeKeyboard implements AutoCloseable {
     private static native void startCursor(long handle, float x, float y, float keyWidth, float keyHeight);
     private static native int[] moveCursor(long handle, float x, float y);
     private static native int[] backspace(long handle, int action, float x, float y, float value);
-    private static native String[] suggestionsFor(long handle, String written);
-    private static native void replace(long handle, String from, String to, double now);
+    private static native String[] suggestionsFor(long handle, String written, int later);
+    private static native void replace(long handle, String from, String to, int later, double now);
+    private static native void commitPecked(long handle, String pecked, String text, double now);
     private static native boolean undo(long handle);
     private static native int shift(long handle);
     private static native void setShift(long handle, int shift);

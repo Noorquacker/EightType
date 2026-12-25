@@ -44,6 +44,7 @@ how much each is active.
 - [ ] Selecting text by dragging from backspace
 - [ ] Corrections for pecked words
 - [x] Typing speed in the space bar
+- [ ] Results of calculations in the bar, in place of the words around
 - [ ] Statistics, on the phone only
 - [ ] F-Droid
 

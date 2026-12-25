@@ -135,7 +135,7 @@ public final class SwipeKeyboardTest {
             check(!k.undo(), "nothing to undo");
             swipe(k, "fox");
             check(k.undo() && !k.undo(), "undo");
-            check(k.suggestionsFor("nothing").length == 0, "suggestions for a word that was not typed");
+            check(k.suggestionsFor("nothing", 0)[0].equals("nothing"), "suggestions for a word that was not typed");
             k.setShift(SwipeKeyboard.Shift.NONE);
             check(hold(k, 'e', "\u00e9", "").isEmpty() && k.suggestions(1, now)[0].text.equals("\u00e9"), "accent");
             k.clear();

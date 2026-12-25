@@ -13,6 +13,7 @@ what they say.
 - Do not push or release unless the owner asks for it.
 - If the owner's phone is connected, install the signed release build there when a change is done and tested. Nothing else on it without asking: no
   typing, no settings, no other apps. Always name the device: `adb -s ...`.
+- The bar shows what each word could be instead at practically all times while typing. Nothing else may take that place without asking.
 
 ## Map
 

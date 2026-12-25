@@ -52,7 +52,7 @@
     <string name="bar">Words in the top bar</string>
     <string name="bar_height">Height of the top bar</string>
     <string name="phrases">Next words</string>
-    <string name="phrases_about">Offer phrases that you typed before</string>
+    <string name="phrases_about">Offer phrases that you typed before. Not in the flowing text</string>
     <string name="my_words">My words</string>
     <string name="my_words_about">What was learned or rated. Save it, or add more.</string>
     <string name="clipboard">Clipboard</string>

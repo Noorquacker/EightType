@@ -208,12 +208,16 @@ methods! {
         }
         Ok(())
     }
-    "suggestionsFor" "(JLjava/lang/String;)[Ljava/lang/String;" |env, k, written: JString<'l>| -> JObjectArray<'l> {
+    "suggestionsFor" "(JLjava/lang/String;I)[Ljava/lang/String;" |env, k, written: JString<'l>, later: jint| -> JObjectArray<'l> {
         let written = text(env, &written)?;
-        strings(env, k.composer.suggestions_for(&written).iter().map(|s| &s.text))
+        strings(env, k.composer.alternatives(&written, later as usize).iter().map(|s| &s.text))
     }
-    "replace" "(JLjava/lang/String;Ljava/lang/String;D)V" |env, k, from: JString<'l>, to: JString<'l>, now: jdouble| -> () {
-        k.composer.replace(&text(env, &from)?, &text(env, &to)?, now);
+    "commitPecked" "(JLjava/lang/String;Ljava/lang/String;D)V" |env, k, pecked: JString<'l>, word: JString<'l>, now: jdouble| -> () {
+        k.composer.commit_pecked(&text(env, &pecked)?, &text(env, &word)?, now);
+        Ok(())
+    }
+    "replace" "(JLjava/lang/String;Ljava/lang/String;ID)V" |env, k, from: JString<'l>, to: JString<'l>, later: jint, now: jdouble| -> () {
+        k.composer.replace(&text(env, &from)?, &text(env, &to)?, later as usize, now);
         Ok(())
     }
     "shift" "(J)I" |_env, k| -> jint {

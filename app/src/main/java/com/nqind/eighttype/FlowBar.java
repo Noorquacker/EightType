@@ -25,9 +25,9 @@ final class FlowBar extends View {
         void onAsk(Column column);
     }
 
-    /** A word and what else it could be, or what comes next. */
+    /** A word and what else it could be. */
     static final class Column {
-        enum Kind { DONE, OPEN, NEXT }
+        enum Kind { DONE, OPEN }
 
         final Kind kind;
         /** Where it is in the text before the cursor; of a word that the cursor is in, that is where the cursor is. */
@@ -35,6 +35,8 @@ final class FlowBar extends View {
         final String word;
         /** What follows: spaces and punctuation */
         final String after;
+        /** How often the same word comes again after it */
+        final int later;
         /** The word first, then the others, the best first */
         private final List<String> all = new ArrayList<>();
 
@@ -42,12 +44,13 @@ final class FlowBar extends View {
         private float width, wordWidth;
         private final Ease x = new Ease();  // of its center, from the right end
 
-        Column(Kind kind, int start, int end, String word, String after, List<String> others) {
+        Column(Kind kind, int start, int end, String word, String after, List<String> others, int later) {
             this.kind = kind;
             this.start = start;
             this.end = end;
             this.word = word;
             this.after = after;
+            this.later = later;
             all.add(word);
             for (String s : others) if (!all.contains(s)) all.add(s);
             if (all.size() > 1) below = all.get(1);
@@ -89,7 +92,7 @@ final class FlowBar extends View {
     private float unit = 1;
 
     private List<Column> done = new ArrayList<>();
-    private Column open, next;
+    private Column open;
     private boolean gap;  // before the next word
     private int cursor = -1;  // letters of the last word before it, if it is in there
     private int letters;  // of the open word
@@ -123,7 +126,6 @@ final class FlowBar extends View {
         text.setTextSize(SIZE * unit);
         for (Column c : done) measure(c);
         if (open != null) measure(open);
-        if (next != null) measure(next);
         place(true);
     }
 
@@ -132,11 +134,10 @@ final class FlowBar extends View {
     /**
      * @param done the words before the cursor, the last one last
      * @param open the word being typed, or null
-     * @param next what may come next, or null
      * @param gap whether the next word will get a space that is not in the text yet
      * @param cursor how many letters of the last word are before the cursor, if it is in there, otherwise -1
      */
-    void show(List<Column> done, Column open, Column next, boolean gap, int cursor) {
+    void show(List<Column> done, Column open, boolean gap, int cursor) {
         boolean first = this.done.isEmpty() && this.open == null;
         // Words that were there stay where they are for now, and so does the one that was open a moment ago.
         int off = offset(this.done, done);
@@ -151,14 +152,12 @@ final class FlowBar extends View {
             else c.x.jump(over && i == done.size() - 1 ? this.open.x.value - dots.value : 0);
         }
         if (open != null) measure(open);
-        if (next != null) measure(next);
         if (over) {  // the finished word itself keeps the others away now
             openWidth.jump(0);
             shown.jump(0);
         }
         this.done = done;
         this.open = open;
-        this.next = next;
         this.gap = gap;
         this.cursor = cursor;
         scroll = 0;
@@ -208,7 +207,6 @@ final class FlowBar extends View {
     private void measure(Column c) {
         c.wordWidth = text.measureText(c.word) / unit;
         c.width = c.word.isEmpty() ? 0 : Math.max(Math.max(c.wordWidth, NARROWEST), Math.max(text.measureText(c.below), text.measureText(c.above)) / unit);
-        if (c.kind == Column.Kind.NEXT) c.width += SPACE;
     }
 
     private float widthAfter(String s) {
@@ -217,18 +215,12 @@ final class FlowBar extends View {
         return spaces * SPACE + (s.length() > spaces ? text.measureText(s.replace(" ", "")) / unit : 0);
     }
 
-    /** Not while something else is being typed */
-    private boolean showsNext() {
-        return next != null && dots.target == 0;
-    }
-
     /** Where everything has to go. @param atOnce without moving there */
     private void place(boolean atOnce) {
         if (open != null) openWidth.target = open.width + (letters > 0 ? FLOWER : 0) + (gap ? SPACE : 0);
         shown.target = open != null ? 1 : 0;
         if (shown.value == 0) openWidth.jump(openWidth.target);
-        float right = showsNext() ? next.width : 0;
-        if (next != null) next.x.jump(next.width / 2);
+        float right = 0;
         if (open != null) open.x.jump(open.width / 2);
         else if (gap) right += SPACE;
         for (int i = done.size() - 1; i >= 0; --i) {
@@ -269,7 +261,6 @@ final class FlowBar extends View {
             drawColumn(canvas, open, -open.x.value, visible, time);
             drawLetters(canvas, -open.x.value - open.width / 2 - FLOWER / 2 + 1, visible);
         }
-        if (showsNext()) drawColumn(canvas, next, -next.x.value + SPACE / 2, PALE, time);
         for (Column c : done) {
             float x = -push - c.x.value;
             if (x + c.width < -scroll - getWidth() / unit || x - c.width > MARGIN - scroll) continue;
@@ -277,10 +268,10 @@ final class FlowBar extends View {
             drawAfter(canvas, c.after, x + c.wordWidth / 2, x + c.width / 2);
         }
         Column last = done.isEmpty() ? null : done.get(done.size() - 1);
-        float end = -push - (last != null ? last.x.value - last.width / 2 - widthAfter(last.after) : showsNext() ? next.width : 0);
+        float end = -push - (last != null ? last.x.value - last.width / 2 - widthAfter(last.after) : 0);
         if (gap) drawMark(canvas, end, 1);
-        if (open == null && dots.value < 0.5f && (last != null || next != null)) {
-            float x = cursor >= 0 && last != null ? -push - last.x.value - last.wordWidth / 2 + text.measureText(last.word.substring(0, cursor)) : end + (gap ? SPACE : 0);
+        if (open == null && dots.value < 0.5f && last != null) {
+            float x = cursor >= 0 ? -push - last.x.value - last.wordWidth / 2 + text.measureText(last.word.substring(0, cursor)) : end + (gap ? SPACE : 0);
             boolean pulses = time - changed < PULSE;
             fill.setAlpha(Math.round(255 * (0.5f + (pulses ? 0.3f * (float) Math.cos((time - changed) * 5) : 0))));
             canvas.drawRect(x - 3, -15, x - 1, 13, fill);
@@ -373,8 +364,6 @@ final class FlowBar extends View {
     }
 
     private boolean swipe(Column c, boolean up) {
-        // What comes next only just took the place of the last word, which is what is meant.
-        if (c.kind == Column.Kind.NEXT && !done.isEmpty()) c = done.get(done.size() - 1);
         String word = up ? c.above : c.below;
         release();
         if (word.isEmpty()) return false;
@@ -401,7 +390,6 @@ final class FlowBar extends View {
         Column best = null;
         List<Column> all = new ArrayList<>(done);
         if (open != null) all.add(open);
-        if (showsNext()) all.add(next);
         float push = push();
         for (Column c : all) {
             float center = c.kind == Column.Kind.DONE ? -push - c.x.value : -c.x.value, away = Math.abs(x - center) - c.width / 2;
@@ -415,7 +403,7 @@ final class FlowBar extends View {
     private void held() {
         Column c = touched;
         release();
-        if (c == null || c.kind == Column.Kind.NEXT) return;
+        if (c == null) return;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         listener.onAsk(c);
     }
@@ -468,7 +456,7 @@ final class FlowBar extends View {
     private void tap(Column c, float y) {
         release();
         String word = y < -LINE / 2 && !c.above.isEmpty() ? c.above : y > LINE / 2 && !c.below.isEmpty() ? c.below : c.word;
-        if (!word.equals(c.word) || c.kind == Column.Kind.NEXT) take(c, word);
+        if (!word.equals(c.word)) take(c, word);
         else listener.onAsk(c);
     }
 }

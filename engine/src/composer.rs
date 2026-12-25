@@ -2,6 +2,8 @@
 //!
 //! Times are in seconds, from one clock that goes on between sessions. The engine's touches have to use it too.
 
+use std::collections::BTreeMap;
+
 use crate::completion::{Completion, RecentWords};
 use crate::context::{CorrectionMemory, Expectations, Phrase, PhraseHistory, ends_sentence, tokens};
 use crate::dictionary::{Dictionary, Word};
@@ -11,7 +13,7 @@ use crate::learning::{ChangedWord, Misreadings, WordLearner};
 use crate::math::{Vec2, min};
 use crate::search::Split;
 use crate::stroke::{Stroke, flag};
-use crate::text::{Shift, as_word, curly, is_ending, standard, starts_sentence, straight, written};
+use crate::text::{Shift, as_word, curly, is_ending, standard, starts_sentence, straight, to_lower, written};
 use crate::tuning;
 use crate::typed::{SURELY_TYPED, TypedText};
 
@@ -65,6 +67,8 @@ struct Committed {
     suggestions: Vec<Suggestion>,
     time: f64,
     before: WordsBefore,
+    /// It was there already, so there is nothing to learn from it.
+    found: bool,
 }
 
 /// The words of the sentence before one
@@ -107,10 +111,21 @@ pub struct Composer {
     shift: Option<Shift>,
     deleted: Option<Committed>,
     waiting: Vec<Correction>,
+    /// See [`Composer::similar`]
+    similar: BTreeMap<String, Vec<Suggestion>>,
 }
 
 fn same_word(a: &str, b: &str) -> bool {
     standard(a) == standard(b)
+}
+
+/// The ones that are not there yet
+fn add_others(all: &mut Vec<Suggestion>, others: impl IntoIterator<Item = Suggestion>) {
+    for s in others {
+        if all.iter().all(|o| !same_word(&o.text, &s.text)) {
+            all.push(s);
+        }
+    }
 }
 
 fn put_first(all: &mut Vec<Suggestion>, text: &str) {
@@ -149,6 +164,7 @@ impl Composer {
             shift: None,
             deleted: None,
             waiting: Vec::new(),
+            similar: BTreeMap::new(),
         }
     }
 
@@ -183,10 +199,14 @@ impl Composer {
             self.history.add(&t);
             self.before.push(t);
         }
+        self.add_choice(last);
+    }
+
+    fn add_choice(&mut self, c: Committed) {
         if self.choices.len() == CHOICES {
             self.choices.remove(0);
         }
-        self.choices.push(last);
+        self.choices.push(c);
     }
 
     fn words_before(&self) -> WordsBefore {
@@ -387,6 +407,7 @@ impl Composer {
     /// The user goes on with a suggestion, or with any other text. Clears the engine.
     pub fn commit(&mut self, text: &str, now: f64) {
         let mut offered = self.suggestions(10, now);
+        let longer = self.completions(3, now);
         // A capital that only starts the sentence is not part of the word.
         let mut plain = straight(text);
         let word = as_word(&plain);
@@ -410,6 +431,7 @@ impl Composer {
         }
         self.learn(&plain, &offered, now);
         put_first(&mut offered, text);
+        add_others(&mut offered, longer.into_iter().map(|c| Suggestion { text: c.text, ..Suggestion::default() }));
         self.set_last(text, offered, now);
         self.recent.used(&standard(text), now);
         if self.dictionary.find(&straight(text)).is_some() {
@@ -423,10 +445,19 @@ impl Composer {
         self.expect();
     }
 
+    /// The same for a word that was pecked, so that the engine did not hear of it. `text` may be another one.
+    pub fn commit_pecked(&mut self, pecked: &str, text: &str, now: f64) {
+        let others = self.alternatives(pecked, 0);
+        self.commit(text, now);
+        if let Some(last) = &mut self.last {
+            add_others(&mut last.suggestions, others);
+        }
+    }
+
     fn set_last(&mut self, text: &str, suggestions: Vec<Suggestion>, now: f64) {
         let tokens = tokens(&standard(text));
         // Without a word in it, there is nothing to change later.
-        self.last = (!tokens.is_empty()).then(|| Committed { tokens, suggestions, time: now, before: self.words_before() });
+        self.last = (!tokens.is_empty()).then(|| Committed { tokens, suggestions, time: now, before: self.words_before(), found: false });
     }
 
     pub fn end_sentence(&mut self, mark: char, now: f64) {
@@ -473,6 +504,7 @@ impl Composer {
     pub fn replace_last(&mut self, text: &str, now: f64) {
         let Some(last) = self.last.take_if(|l| l.suggestions[0].text != text) else { return };
         let mut offered = last.suggestions;
+        self.fill(&mut offered);
         let before = self.words_before();
         self.change(&mut offered, text, &before, now);
         self.set_last(text, offered, now);
@@ -488,8 +520,11 @@ impl Composer {
         put_first(offered, to);
     }
 
-    fn choice(&self, written: &str) -> Option<usize> {
-        self.choices.iter().rposition(|c| same_word(&c.suggestions[0].text, written))
+    /// Before the last one; `later` as in [`Composer::suggestions_for`].
+    fn choice(&self, written: &str, later: usize) -> Option<usize> {
+        let later = later.checked_sub(self.is_last(written).into())?;
+        let mut same = (0..self.choices.len()).rev().filter(|&i| same_word(&self.choices[i].suggestions[0].text, written));
+        same.nth(later)
     }
 
     fn is_last(&self, written: &str) -> bool {
@@ -502,24 +537,90 @@ impl Composer {
     }
 
     /// For a word further back that the cursor is put on: what else it could have been. The word itself comes first; nothing if it
-    /// was not typed here lately.
-    pub fn suggestions_for(&self, written: &str) -> &[Suggestion] {
-        let last = self.last.as_ref().filter(|_| self.is_last(written));
-        last.or_else(|| self.choice(written).map(|i| &self.choices[i])).map_or(&[], |c| &c.suggestions)
+    /// was not typed here lately. `later`: how often the same word comes again after it
+    pub fn suggestions_for(&self, written: &str, later: usize) -> &[Suggestion] {
+        let last = self.last.as_ref().filter(|_| later == 0 && self.is_last(written));
+        last.or_else(|| self.choice(written, later).map(|i| &self.choices[i])).map_or(&[], |c| &c.suggestions)
     }
 
     /// One of these is chosen. The text around does not change.
-    pub fn replace(&mut self, from: &str, to: &str, now: f64) {
+    pub fn replace(&mut self, from: &str, to: &str, later: usize, now: f64) {
         if from == to {
             return;
         }
-        if self.is_last(from) {
+        if later == 0 && self.is_last(from) {
             return self.replace_last(to, now);
         }
-        let Some(i) = self.choice(from) else { return };
+        let Some(i) = self.choice(from, later) else {
+            let mut suggestions = self.alternatives(from, later);
+            put_first(&mut suggestions, to);
+            return self.add_choice(Committed { suggestions, found: true, ..Committed::default() });
+        };
         let mut c = std::mem::take(&mut self.choices[i]);
-        self.change(&mut c.suggestions, to, &c.before, now);
+        self.fill(&mut c.suggestions);
+        if c.found {
+            put_first(&mut c.suggestions, to);
+        } else {
+            self.change(&mut c.suggestions, to, &c.before, now);
+        }
         self.choices[i] = c;
+    }
+
+    /// What any word could be instead, also one that was not typed here. It comes first itself.
+    pub fn alternatives(&mut self, written: &str, later: usize) -> Vec<Suggestion> {
+        let mut out = self.suggestions_for(written, later).to_vec();
+        if out.is_empty() {
+            out.push(Suggestion { text: written.to_owned(), ..Suggestion::default() });
+        }
+        self.fill(&mut out);
+        out
+    }
+
+    /// There should be one to show above a word and one below it.
+    fn fill(&mut self, all: &mut Vec<Suggestion>) {
+        if all.len() < 3 {
+            let similar = self.similar(&all[0].text.clone());
+            add_others(all, similar);
+        }
+    }
+
+    /// What somebody could have meant who taps these letters, or if that is hardly anything, the first ones
+    fn similar(&mut self, written: &str) -> Vec<Suggestion> {
+        const REMEMBERED: usize = 200;
+        /// Of the score of the best one
+        const FAR_FETCHED: f32 = 0.5;
+        if let Some(known) = self.similar.get(written) {
+            return known.clone();
+        }
+        let capital = |c: char| to_lower(c) != c;
+        let shift = match written.chars().next() {
+            Some(first) if !capital(first) => Shift::None,
+            Some(_) if written.chars().nth(1).is_some() && written.chars().all(capital) => Shift::Lock,
+            _ => Shift::Next,
+        };
+        let unfinished = self.dictionary.find(&straight(written)).is_none();
+        let mut letters: Vec<char> = straight(written).chars().filter(|&c| c != '\'').collect();
+        let mut out = vec![Suggestion { text: written.to_owned(), ..Suggestion::default() }];
+        let mut taps = Engine::new(self.engine.keyboard().clone());
+        while out.len() < 3 && taps.tap_word(&letters) {
+            let words = taps.candidates(&self.dictionary, 5);
+            let best = words.first().map_or(0.0, |w| w.score);
+            let near = words.into_iter().filter(|w| w.score >= best * FAR_FETCHED).map(|w| w.text);
+            let mut all: Vec<String> = near.collect();
+            let count = all.len();
+            all.extend(taps.completions(&self.dictionary, &self.recent, 3, self.last_time).into_iter().map(|c| c.text));
+            if unfinished {
+                all.rotate_left(count);
+            }
+            add_others(&mut out, all.into_iter().map(|text| Suggestion { text: self.display(&text, shift), ..Suggestion::default() }));
+            taps.clear();
+            letters.pop();
+        }
+        if self.similar.len() == REMEMBERED {
+            self.similar.clear();
+        }
+        self.similar.insert(written.to_owned(), out.clone());
+        out
     }
 
     /// To be called now and then, a frame will do: carries out what was learned a few seconds ago.
@@ -544,6 +645,7 @@ impl Composer {
     // What the user says about words, whatever their case
 
     pub fn rate(&mut self, word: &str, rating: Rating) {
+        self.similar.clear();
         let (learner, dictionary) = (&mut self.learner, &mut self.dictionary);
         let word = &straight(word);
         match rating {
@@ -579,6 +681,7 @@ impl Composer {
 
     /// Adds words that were saved. The rest takes the place of what was learned.
     pub fn load(&mut self, saved: &str) {
+        self.similar.clear();
         let mut lines = saved.lines();
         let mut part = || lines.by_ref().take_while(|l| !l.is_empty()).collect::<Vec<_>>().into_iter();
         self.learner.load_changed(&mut self.dictionary, part());

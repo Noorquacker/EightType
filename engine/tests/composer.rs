@@ -363,13 +363,13 @@ fn words_further_back_can_be_changed() {
         u.commit(word);
     }
     u.before("so go"); // the cursor went into "good"
-    let offered = u.composer.suggestions_for("good").len();
-    assert_eq!(u.composer.suggestions_for("good")[0].text, "good");
-    assert_eq!(u.composer.suggestions_for("hello")[0].text, "hello");
-    assert!(u.composer.suggestions_for("day").is_empty());
+    let offered = u.composer.suggestions_for("good", 0).len();
+    assert_eq!(u.composer.suggestions_for("good", 0)[0].text, "good");
+    assert_eq!(u.composer.suggestions_for("hello", 0)[0].text, "hello");
+    assert!(u.composer.suggestions_for("day", 0).is_empty());
     let god = u.rated("god");
-    u.composer.replace("good", "god", u.now);
-    assert!(u.composer.suggestions_for("good").is_empty() && u.composer.suggestions_for("god").len() >= offered);
+    u.composer.replace("good", "god", 0, u.now);
+    assert!(u.composer.suggestions_for("good", 0).is_empty() && u.composer.suggestions_for("god", 0).len() >= offered);
     u.wait(8.0);
     assert!(u.rated("god") > god);
     // It counts in the place where it was.
@@ -455,11 +455,68 @@ fn a_new_word_may_be_anything() {
     for word in ["", " ", "'", "a b c", "\u{1f600}", "ｘ", "İ", "x\ty", "\n", "ﬀ", &"long".repeat(200)] {
         u.tapped("hi");
         u.commit(word);
-        u.composer.suggestions_for(word);
+        u.composer.suggestions_for(word, 0);
         u.composer.rate(word, Rating::Learn);
         u.composer.replace_last("so", u.now);
         u.composer.delete_last(u.now);
     }
     assert_ne!(u.composer.dictionary().words(), [Word::default()]);
     successor(&u);
+}
+
+#[test]
+fn every_word_could_be_another() {
+    let mut u = user();
+    for word in ["good", "Good", "goo", "hell"] {
+        let all: Vec<String> = u.composer.alternatives(word, 0).into_iter().map(|s| s.text).collect();
+        assert!(all.len() > 1 && all[0] == word, "{word}: {all:?}");
+    }
+    for word in ["", "12", "a b", "\u{1f600}"] {
+        assert_eq!(u.composer.alternatives(word, 0).len(), 1, "{word}");
+    }
+}
+
+#[test]
+fn a_change_loses_no_alternative() {
+    let mut u = user();
+    u.before("good");
+    let texts = |u: &mut User, word: &str| {
+        let mut all: Vec<String> = u.composer.alternatives(word, 0).into_iter().map(|s| s.text).collect();
+        all.sort();
+        all
+    };
+    let before = texts(&mut u, "good");
+    let other = u.composer.alternatives("good", 0)[1].text.clone();
+    let rated = u.rated(&other);
+    u.composer.replace("good", &other, 0, u.now);
+    let after = texts(&mut u, &other);
+    assert!(before.iter().all(|w| after.contains(w)), "{before:?} {after:?}");
+    u.composer.replace(&other, "good", 0, u.now);
+    assert_eq!(texts(&mut u, "good"), after);
+    u.wait(8.0);
+    assert_eq!(u.rated(&other), rated); // somebody else's text teaches nothing
+}
+
+#[test]
+fn the_same_word_twice_is_two_words() {
+    let mut u = user();
+    u.before("");
+    u.swiped("good");
+    u.commit("good");
+    let first = u.composer.suggestions_for("good", 0).to_vec();
+    u.tapped("god");
+    u.commit("good");
+    assert_eq!(u.composer.suggestions_for("good", 1), first);
+    u.composer.replace("good", "go", 1, u.now);
+    assert_eq!(u.composer.suggestions_for("good", 0)[0].text, "good");
+    assert_eq!(u.composer.suggestions_for("go", 0)[0].text, "go");
+}
+
+#[test]
+fn what_was_pecked_stays_when_another_word_is_taken() {
+    let mut u = user();
+    u.before("");
+    u.composer.commit_pecked("goo", "good", u.now);
+    let all = u.composer.alternatives("good", 0);
+    assert!(all[0].text == "good" && all.iter().any(|s| s.text == "goo"));
 }

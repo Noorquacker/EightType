@@ -211,6 +211,27 @@ impl Engine {
         true
     }
 
+    /// Taps in the middle of each key. False if there are none for this word.
+    pub fn tap_word(&mut self, letters: &[char]) -> bool {
+        const LONGEST: usize = 24;
+        const HELD: f64 = 0.06;
+        const APART: f64 = 0.2;
+        let center = |&c: &char| {
+            let letter = dictionary_letter(c);
+            self.keyboard.keys.iter().find(|k| k.letter == letter && letter.is_ascii_lowercase()).map(|k| k.center)
+        };
+        let Some(centers) = letters.iter().map(center).collect::<Option<Vec<_>>>() else { return false };
+        if centers.is_empty() || centers.len() > LONGEST {
+            return false;
+        }
+        for (i, &at) in centers.iter().enumerate() {
+            let time = i as f64 * APART;
+            self.down(0, at, time);
+            self.up(0, at, time + HELD);
+        }
+        true
+    }
+
     fn add(&mut self, mut s: Stroke) {
         let unit = self.keyboard.unit;
         let _ = self.touches.values().any(|t| skip_pushed_start(&mut s, t.points(), unit))
