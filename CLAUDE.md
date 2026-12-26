@@ -1,8 +1,10 @@
 # NoorType™, for agents
 
-A FOSS clone of Nintype for Android. People see the name with the ™; it was EightType before 0.0.5, and still is in the repository's address, the
-packages and the engine's crate. The app's id has to stay, or nobody can update. Read this, then `ROADMAP.md` for what is next. Keep both true: update them in the commit that changes
+A FOSS clone of Nintype for Android. Read this, then `ROADMAP.md` for what is next. Keep both true: update them in the commit that changes
 what they say.
+
+People see the name with the ™. It was EightType before 0.0.5, and still is in the packages and the engine's crate. The app's id has to stay
+`com.nqind.eighttype`, or nobody can update.
 
 ## Never
 

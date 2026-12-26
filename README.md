@@ -31,7 +31,7 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 
 ## Install
 
-Get the APK from [Releases](https://github.com/Noorquacker/EightType/releases), open NoorType™, and follow the two steps at the top. Android 7 or later.
+Get the APK from [Releases](https://github.com/Noorquacker/NoorType/releases), open NoorType™, and follow the two steps at the top. Android 7 or later.
 
 If you came from Nintype, look at *Words in the top bar* and *Motion* in the settings.
 
