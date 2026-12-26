@@ -19,6 +19,8 @@ final class WordCurve {
         final Path way = new Path();
         String text = "";
         final List<Path> pieces = new ArrayList<>();  // one for each color
+        final Path whole = new Path();
+        float[] streaks;  // see Shimmer
         final List<Float> lengths = new ArrayList<>();
         float length;
         final RectF bounds = new RectF();
@@ -30,6 +32,7 @@ final class WordCurve {
     private final Colors colors;
     private final float unit;
     private final Rainbow rainbow;
+    private final Shimmer shimmer;  // or null
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final PathMeasure measure = new PathMeasure();
     private final Path part = new Path();
@@ -45,6 +48,7 @@ final class WordCurve {
         this.colors = colors;
         this.unit = unit;
         this.rainbow = rainbow;
+        shimmer = rainbow != null && settings.curve.equals("colorful") ? new Shimmer(unit) : null;
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
@@ -117,11 +121,13 @@ final class WordCurve {
         if (stops.size() < 2) return;
         Path piece = new Path();
         piece.moveTo(stops.get(0)[0], stops.get(0)[1]);
+        w.whole.moveTo(stops.get(0)[0], stops.get(0)[1]);
         for (int i = 0; i + 1 < stops.size(); ++i) {
             float[] from = stops.get(i), to = stops.get(i + 1);
             float quarter = (float) Math.hypot(to[0] - from[0], to[1] - from[1]) * 0.25f;
             float[] out = direction(stops, i), in = direction(stops, i + 1);
             float x1 = from[0] + out[0] * quarter, y1 = from[1] + out[1] * quarter, x2 = to[0] - in[0] * quarter, y2 = to[1] - in[1] * quarter;
+            w.whole.cubicTo(x1, y1, x2, y2, to[0], to[1]);
             // Cut into two halves
             float mx = (x1 + x2) / 2, my = (y1 + y2) / 2, ax = (from[0] + x1) / 2, ay = (from[1] + y1) / 2, bx = (x2 + to[0]) / 2, by = (y2 + to[1]) / 2;
             float cx = (ax + mx) / 2, cy = (ay + my) / 2, dx = (mx + bx) / 2, dy = (my + by) / 2, hx = (cx + dx) / 2, hy = (cy + dy) / 2;
@@ -153,7 +159,7 @@ final class WordCurve {
 
     /** Whether it still changes. */
     boolean active(double now) {
-        return !old.isEmpty() || !word.text.isEmpty() && now - word.since < drawingTime(word) + 0.1;
+        return !old.isEmpty() || !word.text.isEmpty() && now - word.since < drawingTime(word) + (shimmer == null ? 0.1 : 0.6);
     }
 
     private double drawingTime(Word w) {
@@ -162,6 +168,10 @@ final class WordCurve {
 
     void draw(Canvas canvas, double now) {
         if (settings.curve.equals("off")) return;
+        if (shimmer != null) {
+            drawShimmer(canvas, now);
+            return;
+        }
         old.removeIf(w -> now - w.left > LEAVE);
         for (Word w : old) {
             float t = (float) ((now - w.left) / LEAVE), zoom = 1 + 0.14f * t;
@@ -175,6 +185,18 @@ final class WordCurve {
         draw(canvas, word, (float) Math.min(t / drawingTime(word), 1), (float) Math.pow(Math.min(t / APPEAR, 1), 1.5));
     }
 
+    private void drawShimmer(Canvas canvas, double now) {
+        old.removeIf(w -> now - w.left > Shimmer.BURST);
+        for (Word w : old) {
+            if (!w.slid) continue;
+            if (w.streaks == null) w.streaks = shimmer.streaks();
+            shimmer.burst(canvas, rainbow.shader, w.whole, w.bounds, w.streaks, (float) ((now - w.left) / Shimmer.BURST));
+        }
+        if (word.text.isEmpty() || !word.slid) return;
+        double t = now - word.since, all = drawingTime(word);
+        shimmer.draw(canvas, rainbow.shader, word.whole, (float) Math.min(t / all, 1), t - all);
+    }
+
     private void draw(Canvas canvas, Word w, float progress, float alpha) {
         if (alpha <= 0 || !w.slid) return;
         boolean thin = settings.curve.equals("thin"), colorful = settings.curve.equals("colorful");
@@ -186,7 +208,6 @@ final class WordCurve {
         // Where pieces meet they cover each other, so they become see-through together.
         if (alpha < 1) canvas.saveLayerAlpha(w.bounds.left - wide, w.bounds.top - wide, w.bounds.right + wide, w.bounds.bottom + wide, Math.round(255 * alpha));
         line.setStrokeWidth(wide);
-        if (rainbow != null && colorful) line.setShader(rainbow.shader);
         float left = w.length * progress;
         for (int i = 0; i < w.pieces.size() && left > 0; ++i) {
             line.setColor(colorful ? colors.palette[i % colors.palette.length] : colors.accent);
@@ -201,7 +222,6 @@ final class WordCurve {
             }
             left -= length;
         }
-        line.setShader(null);
         if (alpha < 1) canvas.restore();
     }
 }

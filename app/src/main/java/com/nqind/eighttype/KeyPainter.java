@@ -50,6 +50,7 @@ final class KeyPainter {
     private final Paint[] labelsPaint = new Paint[labels.length];
     private Paint light;
     private RadialGradient spot;
+    private Shader near, lightColors;  // the light without color, and the rainbow it has got
 
     /** @param unit of Pulls, in pixels @param rainbow for the light, or null */
     KeyPainter(Context context, Settings settings, Colors colors, float unit, Rainbow rainbow) {
@@ -139,6 +140,10 @@ final class KeyPainter {
     private void drawLight(Canvas canvas, Pulls pulls) {
         if (!pulls.active()) return;
         if (light == null) light = rainbow == null ? softLight() : rainbowLight();
+        if (rainbow != null && lightColors != rainbow.shader) {
+            lightColors = rainbow.shader;
+            light.setShader(new ComposeShader(near, lightColors, PorterDuff.Mode.SRC_IN));
+        }
         for (int i = 0; i < 2; ++i) {
             float activity = pulls.activity(i);
             if (activity == 0) continue;
@@ -179,15 +184,15 @@ final class KeyPainter {
         Canvas canvas = new Canvas(edges);
         for (KeyBox k : keys) drawOutline(canvas, k.bounds, colors.light, 2.5f);
         spot = new RadialGradient(0, 0, 1, new int[] {Color.WHITE, Color.WHITE, 0x00ffffff}, new float[] {0, 0.55f, 1}, Shader.TileMode.CLAMP);
-        Paint paint = near(edges);
-        paint.setShader(new ComposeShader(paint.getShader(), rainbow.shader, PorterDuff.Mode.SRC_IN));
-        return paint;
+        lightColors = null;
+        return near(edges);
     }
 
     /** Only where the spot is. */
     private Paint near(Bitmap edges) {
         Paint paint = KeyMesh.paint(edges);
-        paint.setShader(new ComposeShader(paint.getShader(), spot, PorterDuff.Mode.DST_IN));
+        near = new ComposeShader(paint.getShader(), spot, PorterDuff.Mode.DST_IN);
+        paint.setShader(near);
         return paint;
     }
 

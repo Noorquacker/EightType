@@ -81,7 +81,6 @@ final class FingerPainter {
         this.colors = colors;
         this.keys = keys;
         this.rainbow = rainbow;
-        if (rainbow != null) line.setShader(rainbow.shader);
         unit = keys.unit;
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
@@ -126,13 +125,14 @@ final class FingerPainter {
     }
 
     void draw(Canvas canvas, double now) {
+        if (rainbow != null) line.setShader(rainbow.shader);
         for (int i = 0; i < down.size() + lifted.size(); ++i) {
             Mark m = i < down.size() ? down.valueAt(i) : lifted.get(i - down.size());
             if (settings.trail && m.slid) drawTrail(canvas, m, now);
             if (!settings.cursor) continue;
             float x = m.x[m.count - 1], y = m.y[m.count - 1];
             if (now < m.lifted) {
-                drawCircle(canvas, x, y, rainbow != null ? 107 : CIRCLE, CIRCLE_EDGE, rainbow != null ? 0.25f : 0.15f);
+                if (rainbow == null) drawCircle(canvas, x, y, CIRCLE, CIRCLE_EDGE, 0.15f);
                 drawDisc(canvas, x, y, 1);
                 continue;
             }
@@ -165,7 +165,7 @@ final class FingerPainter {
         if (rainbow != null) fill.setShader(rainbow.shader);
         canvas.drawCircle(x, y, DISC * size * unit, fill);
         fill.setShader(null);
-        fill.setColor(rainbow != null ? 0xff000000 | Rainbow.mix(rainbow.at(x, y), 0xffffff, 0.45f) : colors.disc);
+        fill.setColor(rainbow != null ? 0xff000000 | Rainbow.between(rainbow.at(x, y), 0xffffff, 0.35f) : colors.disc);
         canvas.drawCircle(x, y, (DISC - DISC_EDGE) * size * unit, fill);
     }
 
