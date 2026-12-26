@@ -31,7 +31,7 @@ what they say.
 | `app/.../KeyboardService.java` | The input method: what is typed, the bar, panels, modes |
 | `app/.../KeyboardView.java` | Keys: layout, touches, the frames, and in which order things are drawn |
 | `app/.../TopBar.java`, `FlowBar.java` | The bar: the flowing text of Nintype (`FlowBar`), or slots, or a list |
-| `app/.../Pecks.java` | Touches of peck mode, for when one of them slides |
+| `app/.../Strokes.java`, `Misreadings.java` | Touches of the word being typed; those of words that were corrected, in a file if the user wants |
 | `app/.../Rainbow.java`, `Shimmer.java` | Moving colors of the rainbow theme; its curve, that glows and bursts into streaks |
 | `app/.../Speed.java` | Words per minute for the space bar |
 | `app/.../KeyPainter.java`, `KeyMesh.java`, `Pulls.java` | Keys as pictures that bend: `Pulls` says how far each point moves, the mesh does it |
@@ -43,6 +43,7 @@ what they say.
 
     cd engine && cargo fmt --check && cargo clippy --all-targets && cargo test
     cd engine && cargo run --release --example swipe -- --random 2000
+    cd engine && cargo run --release --example replay -- misread-swipes.txt    # exported by the app
     ./gradlew :app:assembleDebug
 
 The second one tells how many simulated swipes come out right, and how long a search takes.

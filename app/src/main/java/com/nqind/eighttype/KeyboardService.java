@@ -87,7 +87,8 @@ public final class KeyboardService extends InputMethodService
 
     private final ArrayDeque<Deleted> deleted = new ArrayDeque<>();
     private final Speed speed = new Speed();
-    private final Pecks pecks = new Pecks();
+    private final Strokes strokes = new Strokes();
+    private Misreadings misreadings;  // null if they are not wanted
     private double lifted;  // when the last stroke was done
 
     @Override
@@ -113,6 +114,9 @@ public final class KeyboardService extends InputMethodService
         settings = new Settings(this);
         colors = new Colors(this, settings);
         clips.setOn(settings.clipboard);
+        if (!settings.misread) misreadings = null;
+        else if (misreadings == null) misreadings = new Misreadings(this);
+        if (misreadings != null && letters != null) misreadings.setLayout(letters, bounds, width);
     }
 
     /** Shows at once what is changed in the settings. */
@@ -223,6 +227,7 @@ public final class KeyboardService extends InputMethodService
         finishWord();
         keys.rest();
         speed.reset();
+        if (misreadings != null) misreadings.forget();
         secret = false;
         if (incognito != null) {
             incognito.close();
@@ -247,6 +252,7 @@ public final class KeyboardService extends InputMethodService
     /** The cursor is somewhere else. */
     private void startOver() {
         keyboard.clear();
+        strokes.next();
         typed = offered = new Suggestion[0];
         lastWord = asked = "";
         deleted.clear();
@@ -332,6 +338,7 @@ public final class KeyboardService extends InputMethodService
     /** Or strokes that mean nothing would spoil all that follows. */
     private void forgetStrokes() {
         keyboard.nextWord();
+        strokes.next();
         if (keys != null) keys.forgetStrokes();
     }
 
@@ -340,9 +347,14 @@ public final class KeyboardService extends InputMethodService
         return at > 0 && "'\u2019".indexOf(before.charAt(at)) >= 0 && Character.isLetter(before.charAt(at - 1));
     }
 
+    private boolean recording() {
+        return misreadings != null && !secret;
+    }
+
     private void choose(String text) {
         speed.finish(lettersOf(text));
-        pecks.next();
+        if (recording() && !pecking) misreadings.add(typed, text, strokes, now);
+        strokes.next();
         String pecked = pecking && typed.length > 0 ? typed[0].text : "";
         offered = typed;
         typed = new Suggestion[0];
@@ -368,6 +380,7 @@ public final class KeyboardService extends InputMethodService
         if (field == null || !before.endsWith(lastWord + space)) return;
         int length = lastWord.length() + space.length();
         before = before.substring(0, before.length() - length) + text + space;
+        if (recording()) misreadings.replace(lastWord, text);
         keyboard.replaceLast(text, now);
         lastWord = text;
         field.beginBatchEdit();
@@ -381,6 +394,7 @@ public final class KeyboardService extends InputMethodService
         InputConnection field = getCurrentInputConnection();
         if (field == null) return;
         int start = touchedBefore.length(), end = touchedAfter.length();
+        if (recording()) misreadings.replace(touchedBefore + touchedAfter, text);
         keyboard.replace(touchedBefore + touchedAfter, text, 0, now);
         touchedBefore = text;
         touchedAfter = "";
@@ -485,6 +499,7 @@ public final class KeyboardService extends InputMethodService
         String tail = before.substring(column.end);
         int length = before.length() - column.start;
         before = before.substring(0, column.start) + text + tail;
+        if (recording()) misreadings.replace(column.word, text);
         keyboard.replace(column.word, text, column.later, now);
         if (tail.trim().isEmpty() && lastWord.equals(column.word)) lastWord = text;
         touchedBefore = "";
@@ -714,6 +729,7 @@ public final class KeyboardService extends InputMethodService
         this.bounds = bounds;
         this.width = width;
         keyboard.setLayout(letters, bounds, width);
+        if (misreadings != null) misreadings.setLayout(letters, bounds, width);
     }
 
     @Override
@@ -733,14 +749,14 @@ public final class KeyboardService extends InputMethodService
             // The engine only gets to know where the finger is, for long presses, and never that it was lifted.
             if (action == KeyboardView.Action.DOWN) {
                 keyboard.down(pointer, x, y, time);
-                if (!plain) pecks.down(pointer, x, y, time);
+                if (!plain) strokes.down(pointer, x, y, time);
             } else if (action == KeyboardView.Action.MOVE) {
                 keyboard.move(pointer, x, y, time);
-                if (pecks.move(pointer, x, y, time) > width / 10) slide(pointer);
+                if (strokes.move(pointer, x, y, time) > width / 10) slide(pointer);
             } else {
                 keyboard.cancel(pointer);
-                if (action == KeyboardView.Action.UP) pecks.up(pointer, x, y, time);
-                else pecks.cancel(pointer);
+                if (action == KeyboardView.Action.UP) strokes.up(pointer, x, y, time);
+                else strokes.cancel(pointer);
             }
             if (action == KeyboardView.Action.UP) typePlain(x, y);
             if (spaceWaiting && !keyboard.isTouching()) space();
@@ -751,6 +767,7 @@ public final class KeyboardService extends InputMethodService
                 if (settings.autospace && keyboard.startsNewWord(x, y, time)) {
                     finishWord();
                 } else if (settings.autospace && keyboard.firstWordDone(x, y, time)) {
+                    strokes.next();  // there is no telling which of them belong to which word
                     update();
                     finishWord();
                     update();
@@ -759,12 +776,15 @@ public final class KeyboardService extends InputMethodService
                 quoteX = x;
                 quoteY = y;
                 keyboard.down(pointer, x, y, time);
+                strokes.down(pointer, x, y, time);
                 showShift();
                 break;
             case MOVE:
                 keyboard.move(pointer, x, y, time);
+                strokes.move(pointer, x, y, time);
                 break;
             case UP:
+                strokes.up(pointer, x, y, time);
                 if (pointer == quote && typed.length == 0 && Math.hypot(x - quoteX, y - quoteY) < width * 0.04f) {
                     keyboard.cancel(pointer);
                     if (!keyboard.isTouching()) {
@@ -774,11 +794,16 @@ public final class KeyboardService extends InputMethodService
                     }
                 }
                 keyboard.up(pointer, x, y, time);
-                if (settings.autospace && keyboard.startedNewWord()) finishWord();
+                if (settings.autospace && keyboard.startedNewWord()) {
+                    Object last = strokes.takeLast();
+                    finishWord();
+                    strokes.putBack(last);
+                }
                 strokesChanged = true;
                 break;
             case CANCEL:
                 keyboard.cancel(pointer);
+                strokes.cancel(pointer);
                 break;
         }
         strokesDone();
@@ -826,7 +851,7 @@ public final class KeyboardService extends InputMethodService
         String above = own.equals(".") ? PUNCTUATION : column >= 0 && !settings.numberRow ? SwipeKeyboard.topRowSymbols(column) : "";
         String[] all = keyboard.startChoices(lastPointer, own.charAt(0), above);
         if (all.length < 2) return;  // nothing else than the key itself
-        pecks.cancel(lastPointer);
+        strokes.cancel(lastPointer);
         choices = all;
         choosing = lastPointer;
         chosen = Arrays.asList(choices).indexOf(own);
@@ -877,22 +902,23 @@ public final class KeyboardService extends InputMethodService
     private void setPecking(boolean on) {
         pecking = on;
         keys.setPecking(on);
-        pecks.clear();
+        strokes.clear();
     }
 
     /** Who slides over the keys wants slide mode, as in Nintype. What was pecked right before belongs to the same word. */
     private void slide(int pointer) {
-        pecks.takeAway(keyboard);
+        strokes.takeAway(keyboard);
         if (typed.length > 0) {
-            boolean known = pecks.count() == typed[0].text.length();  // otherwise there were long presses
-            if (known) pecks.tell(keyboard, true);
-            if (!known || settings.autospace && pecks.startsNewWord(keyboard, pointer)) {
+            boolean known = strokes.count() == typed[0].text.length();  // otherwise there were long presses
+            if (known) strokes.tell(keyboard, true);
+            if (!known || settings.autospace && strokes.startsNewWord(keyboard, pointer)) {
                 keyboard.clear();
                 finishWord();
             }
         }
-        pecks.tell(keyboard, false);
-        setPecking(false);
+        strokes.tell(keyboard, false);
+        pecking = false;
+        keys.setPecking(false);
         capitalNext = false;
         quote = NONE;
         Settings.set(this, Settings.PECK, false);
@@ -1053,14 +1079,21 @@ public final class KeyboardService extends InputMethodService
                 restore();
             } else if (pecking && typed.length > 0) {
                 String word = typed[0].text;
-                pecks.undo();
+                strokes.undoLetter();
                 showPecked(word.substring(0, word.length() - 1));
-            } else if (keyboard.undo()) {
+            } else if (undo()) {
                 update();
             } else {
                 delete(step == BackspaceStep.DELETE_WORD);
             }
         }
+    }
+
+    /** The last strokes of the word being typed. False if there is none. */
+    private boolean undo() {
+        if (recording()) misreadings.delete(typed, strokes, now);
+        strokes.undo();
+        return keyboard.undo();
     }
 
     private void delete(boolean word) {
@@ -1085,6 +1118,7 @@ public final class KeyboardService extends InputMethodService
         }
         boolean last = word && !lastWord.isEmpty() && before.substring(start).trim().equals(lastWord);
         remove(end - start);
+        if (last && recording()) misreadings.delete(lastWord, now);
         if (last) keyboard.deleteLast(now);
         else keyboard.setTextBefore(before, now);
         lastWord = "";

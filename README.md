@@ -22,7 +22,8 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
   its letters. Each of these has its strength, or can be off.
 - **Settings that show at once** on the keyboard: themes, colors, height, number row, vibration and more.
 - **Your typing speed** in the space bar, if you want.
-- **Private.** The app has no internet permission. Passwords never reach the engine, and private mode learns nothing.
+- **Private.** The app has no internet permission. Passwords never reach the engine, and private mode learns nothing. Who wants to
+  help can let it save the swipes it misread, for a file to export.
 
 ## Install
 

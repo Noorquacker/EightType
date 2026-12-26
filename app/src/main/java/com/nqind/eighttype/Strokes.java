@@ -4,8 +4,11 @@ import com.nqind.eighttype.engine.SwipeKeyboard;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What the fingers did for the word that is pecked, in case that one of them slides after all. Then the engine gets to know it. */
-final class Pecks {
+/**
+ * What the fingers did for the word that is being typed. In peck mode the engine only gets to know it if one of them slides after all;
+ * see also Misreadings.
+ */
+final class Strokes {
     private static final class Stroke {
         final int pointer;
         final List<double[]> points = new ArrayList<>();  // x, y, time
@@ -13,6 +16,10 @@ final class Pecks {
 
         Stroke(int pointer) {
             this.pointer = pointer;
+        }
+
+        double end() {
+            return points.get(points.size() - 1)[2];
         }
     }
 
@@ -43,8 +50,23 @@ final class Pecks {
         strokes.remove(touching(pointer));
     }
 
-    /** The last letter is deleted. */
+    /** Like the engine's undo(): the last stroke that was lifted, with those that overlap. */
     void undo() {
+        double start = Double.MAX_VALUE;
+        for (Stroke last; (last = lastLifted()) != null && last.end() > start || start == Double.MAX_VALUE && last != null;) {
+            start = Math.min(start, last.points.get(0)[2]);
+            strokes.remove(last);
+        }
+    }
+
+    private Stroke lastLifted() {
+        Stroke last = null;
+        for (Stroke s : strokes) if (s.lifted && (last == null || s.end() > last.end())) last = s;
+        return last;
+    }
+
+    /** In peck mode, the last letter is deleted. */
+    void undoLetter() {
         for (int i = strokes.size() - 1; i >= 0; --i) {
             if (!strokes.get(i).lifted) continue;
             strokes.remove(i);
@@ -59,6 +81,33 @@ final class Pecks {
 
     void clear() {
         strokes.clear();
+    }
+
+    /** The last stroke turned out to belong to the next word: takes it away, to be put back when this one is done. */
+    Object takeLast() {
+        Stroke last = lastLifted();
+        strokes.remove(last);
+        return last;
+    }
+
+    void putBack(Object stroke) {
+        strokes.add((Stroke) stroke);
+    }
+
+    /** Those that were lifted, each after a tab: the finger, and x, y and milliseconds of each point. */
+    @Override
+    public String toString() {
+        StringBuilder out = new StringBuilder();
+        double start = Double.MAX_VALUE;
+        for (Stroke s : strokes) if (s.lifted) start = Math.min(start, s.points.get(0)[2]);
+        for (Stroke s : strokes) {
+            if (!s.lifted) continue;
+            out.append('\t').append(s.pointer);
+            for (double[] p : s.points) {
+                out.append(' ').append(Math.round(p[0] * 10) / 10.0).append(',').append(Math.round(p[1] * 10) / 10.0).append(',').append(Math.round((p[2] - start) * 10000) / 10.0);
+            }
+        }
+        return out.toString();
     }
 
     /** Letters that are done */

@@ -22,6 +22,10 @@ The rest of this are AI-generated
 - [ ] Fix what the owner notices while using it every day
 - [x] Words ending in ll with one finger (all, tell, hell): 96 % instead of 77 % in simulation
 - [x] A busy phone no longer looks like a resting finger ("hello" became "Beryl", "and" became "ABCs")
+- [x] Big words with two thumbs: one may wait on its key, or be there early, while the other goes on. Lost long words: 1 % instead of 5 %
+      in simulation, 5 % instead of 22 % with early thumbs
+- [x] Swipes that were corrected can be saved and exported, to be replayed here (`cargo run --release --example replay`)
+- [ ] Go through the owner's misread swipes. Letters that were left out are the weakest point in simulation
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
       layouts with other letters (ñ)
 - [ ] The space bar's flash that shows when a pause ends the word: could follow the typing rhythm. Ask the owner what he meant by "averaged out"

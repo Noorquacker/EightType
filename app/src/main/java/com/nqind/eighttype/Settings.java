@@ -10,7 +10,7 @@ import android.util.DisplayMetrics;
 final class Settings {
     static final String AUTOSPACE = "pauses", PECK = "peck", SPEED = "speed";
 
-    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard;
+    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread;
     final float pause, hold;  // seconds
     final float barHeight;  // 1 is usual
     private final float height;  // of a row, as a part of the keyboard's width
@@ -53,6 +53,7 @@ final class Settings {
         ticks = s.getBoolean("ticks", false);
         numberRow = s.getBoolean("numbers", false);
         speed = s.getBoolean(SPEED, false);
+        misread = s.getBoolean("misread", false);
         height = s.getInt("height", 170) / 1000f;
         barHeight = s.getInt("bar_height", 100) / 100f;
         rows = numberRow ? 5 : 4;

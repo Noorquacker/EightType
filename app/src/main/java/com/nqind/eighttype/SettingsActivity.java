@@ -1,9 +1,13 @@
 package com.nqind.eighttype;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.FileObserver;
+import android.os.Handler;
+import android.os.Looper;
 import android.preference.PreferenceFragment;
 import android.provider.Settings.Secure;
 import android.text.InputType;
@@ -14,6 +18,13 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.Toast;
+import java.io.BufferedReader;
+import java.io.FileInputStream;
+import java.io.FileReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 
 /** The settings, with a field to try them: the keyboard shows changes at once. */
 public final class SettingsActivity extends Activity {
@@ -26,6 +37,70 @@ public final class SettingsActivity extends Activity {
             getPreferenceManager().setSharedPreferencesName("settings");
             addPreferencesFromResource(R.xml.settings);
             findPreference("words").setIntent(new Intent(getActivity(), WordsActivity.class));
+            findPreference("misread_file").setOnPreferenceClickListener(p -> {
+                askAboutMisread();
+                return true;
+            });
+        }
+
+        // Swipes that were misread
+
+        private FileObserver changes;  // the field above may add some
+
+        @Override
+        public void onResume() {
+            super.onResume();
+            countMisread();
+            Handler here = new Handler(Looper.getMainLooper());
+            changes = new FileObserver(getActivity().getFilesDir().getPath(), FileObserver.CLOSE_WRITE | FileObserver.DELETE) {
+                @Override
+                public void onEvent(int event, String path) {
+                    here.post(() -> {
+                        if (isResumed()) countMisread();
+                    });
+                }
+            };
+            changes.startWatching();
+        }
+
+        @Override
+        public void onPause() {
+            super.onPause();
+            changes.stopWatching();
+        }
+
+        private void countMisread() {
+            int count = 0;
+            try (BufferedReader in = new BufferedReader(new FileReader(Misreadings.file(getActivity())))) {
+                for (String line; (line = in.readLine()) != null;) if (line.startsWith("word\t")) ++count;
+            } catch (IOException e) {
+                // There is none.
+            }
+            findPreference("misread_file").setEnabled(count > 0);
+            findPreference("misread_file").setSummary(count > 0 ? getString(R.string.misread_count, count) : getString(R.string.misread_none));
+        }
+
+        private void askAboutMisread() {
+            new AlertDialog.Builder(getActivity()).setTitle(R.string.misread_file).setItems(new String[] {getString(R.string.export), getString(R.string.delete)}, (dialog, which) -> {
+                if (which == 0) {
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TITLE, "misread-swipes.txt"), 0);
+                } else {
+                    Misreadings.file(getActivity()).delete();
+                }
+            }).show();
+        }
+
+        @Override
+        public void onActivityResult(int request, int result, Intent data) {
+            if (result != RESULT_OK || data == null) return;
+            String message = getString(R.string.done);
+            try (InputStream in = new FileInputStream(Misreadings.file(getActivity())); OutputStream out = getActivity().getContentResolver().openOutputStream(data.getData())) {
+                out.write(Learned.readAll(in));
+            } catch (IOException e) {
+                message = e.getLocalizedMessage();
+            }
+            Toast.makeText(getActivity(), message, Toast.LENGTH_LONG).show();
         }
     }
 

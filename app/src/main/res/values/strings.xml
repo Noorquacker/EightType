@@ -47,6 +47,13 @@
     <string name="peck_about">Exactly the letters you tap, without corrections. Swiping goes back to slide mode</string>
     <string name="capitals">Capitals at the start of sentences and paragraphs</string>
     <string name="quotes">Curly quotes</string>
+    <string name="misread">Save misread swipes</string>
+    <string name="misread_about">When you correct a word, how your fingers moved and both words are kept, on this phone only, until you export or delete them. Never in private mode</string>
+    <string name="misread_file">Misread swipes</string>
+    <string name="misread_count">%d saved. Tap to export or delete them</string>
+    <string name="misread_none">None saved</string>
+    <string name="export">Export</string>
+    <string name="delete">Delete</string>
     <string name="hold">Long press after</string>
     <string name="top_bar">Top bar</string>
     <string name="bar">Words in the top bar</string>
