@@ -21,7 +21,7 @@ fn java_binding() {
     run(Command::new(env!("CARGO")).args(["build", "--lib"]));
     let temporary = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let (library, classes) = (temporary.with_file_name("debug"), temporary.join("java"));
-    let sources = ["android/com/nqind/eighttype/engine/SwipeKeyboard.java", "tests/SwipeKeyboardTest.java"];
+    let sources = ["android/com/nqind/noortype/engine/SwipeKeyboard.java", "tests/SwipeKeyboardTest.java"];
     run(jdk("javac").arg("-d").arg(&classes).args(sources));
     run(jdk("java")
         .arg(format!("-Djava.library.path={}", library.display()))

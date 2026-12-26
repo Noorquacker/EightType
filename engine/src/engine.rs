@@ -1,7 +1,7 @@
 //! Touches in, words out.
 //!
 //! ```
-//! use eighttype_engine::{dictionary::{Dictionary, Word}, engine::Engine, keys::qwerty, math::vec2};
+//! use noortype_engine::{dictionary::{Dictionary, Word}, engine::Engine, keys::qwerty, math::vec2};
 //!
 //! let dictionary = Dictionary::new(vec![Word::new("to", 200)]);
 //! let mut engine = Engine::new(qwerty(540));

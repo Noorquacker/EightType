@@ -1,7 +1,7 @@
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Random;
-import com.nqind.eighttype.engine.SwipeKeyboard;
+import com.nqind.noortype.engine.SwipeKeyboard;
 
 /** Uses the binding as an app would, on a screen of 1080 pixels with keys that are higher than wide. */
 public final class SwipeKeyboardTest {

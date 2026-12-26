@@ -3,8 +3,8 @@
 A FOSS clone of Nintype for Android. Read this, then `ROADMAP.md` for what is next. Keep both true: update them in the commit that changes
 what they say.
 
-People see the name with the ™. It was EightType before 0.0.5, and still is in the packages and the engine's crate. The app's id has to stay
-`com.nqind.eighttype`, or nobody can update.
+People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 the app's id was `com.nqind.eighttype`. Now it is
+`com.nqind.noortype`, for Android another app. The id has to stay from here on, or nobody can update.
 
 ## Never
 
@@ -51,7 +51,7 @@ People see the name with the ™. It was EightType before 0.0.5, and still is in
 
 The second one tells how many simulated swipes come out right, and how long a search takes.
 
-The debug build is a separate app (`com.nqind.eighttype.debug`), so it can live next to the release.
+The debug build is a separate app (`com.nqind.noortype.debug`), so it can live next to the release.
 
 - Changes of scores, the layout or the word list: measure before and after on many words, one and two fingers, common words, contractions, and
   words ending in l. One good example proves nothing.
@@ -78,8 +78,8 @@ The debug build is a separate app (`com.nqind.eighttype.debug`), so it can live 
 - Native libraries are compressed in the APK because this version of the Gradle plugin does not align them for pages of 16 KB.
 - Up to 0.0.1 the engine was C++. On the owner's machine, `decomp/compare/` runs that one and the one in Rust side by side on random typing (`run.sh`),
   and `decomp/oracle/` compared the C++ one with the original, without differences. Deliberate changes since: endings after apostrophes (`Composer`).
-- Opening the settings stores every default. If one changes, `Settings.update()` has to change what is stored, or only new users get it. Test updates
-  with the last released APK whose settings were opened.
+- Opening the settings stores every default. If one changes, what is stored has to be changed once as well, or only new users get it. Test
+  updates with the last released APK whose settings were opened.
 
 ## Style
 

@@ -4,9 +4,9 @@
 //! cargo run --release --example replay -- misread-swipes.txt
 //! ```
 
-use eighttype_engine::keyboard::{Keyboard, Touch};
-use eighttype_engine::keys::KeyShape;
-use eighttype_engine::math::vec2;
+use noortype_engine::keyboard::{Keyboard, Touch};
+use noortype_engine::keys::KeyShape;
+use noortype_engine::math::vec2;
 
 const WORDS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/main/assets/words.tsv");
 

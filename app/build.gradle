@@ -11,17 +11,17 @@ def properties = { String name ->
 def local = properties('local.properties'), key = properties('keystore.properties')
 
 android {
-    namespace 'com.nqind.eighttype'
+    namespace 'com.nqind.noortype'
     compileSdk 33
-    // `eighttype.ndkPath` in local.properties, or the one of the SDK
-    if (local['eighttype.ndkPath']) ndkPath local['eighttype.ndkPath']
+    // `noortype.ndkPath` in local.properties, or the one of the SDK
+    if (local['noortype.ndkPath']) ndkPath local['noortype.ndkPath']
     else ndkVersion '27.2.12479018'
     defaultConfig {
-        applicationId 'com.nqind.eighttype'
+        applicationId 'com.nqind.noortype'
         minSdk 24
         targetSdk 33
-        versionCode 5
-        versionName '0.0.5'
+        versionCode 6
+        versionName '0.0.6'
     }
     signingConfigs {
         if (key['storeFile']) release {
@@ -59,7 +59,7 @@ targets.each { abi, names ->
     def task = tasks.register("buildEngine-$abi", Exec) {
         inputs.files fileTree('../engine') { include 'src/**', '.cargo/**', 'Cargo.*', 'rust-toolchain.toml' }
         inputs.property 'ndk', provider { android.ndkDirectory.path }
-        def library = "../engine/target/$rust/release/libeighttype_engine.so", out = "$buildDir/engine/$abi"
+        def library = "../engine/target/$rust/release/libnoortype_engine.so", out = "$buildDir/engine/$abi"
         outputs.dir out
         workingDir '../engine'
         commandLine cargo, 'build', '--release', '--lib', '--locked', '--target', rust

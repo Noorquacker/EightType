@@ -22,7 +22,7 @@ use crate::math::vec2;
 use crate::spacing::Edit;
 use crate::text::{Shift, written};
 
-const CLASS: &str = "com/nqind/eighttype/engine/SwipeKeyboard";
+const CLASS: &str = "com/nqind/noortype/engine/SwipeKeyboard";
 
 /// The keyboards that are open, and the number of the last one
 static OPEN: Mutex<(jlong, BTreeMap<jlong, Keyboard>)> = Mutex::new((0, BTreeMap::new()));

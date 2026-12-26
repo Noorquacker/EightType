@@ -3,10 +3,10 @@
 mod common;
 
 use common::*;
-use eighttype_engine::dictionary::{Dictionary, Word};
-use eighttype_engine::engine::Engine;
-use eighttype_engine::keys::qwerty;
-use eighttype_engine::math::{Vec2, vec2};
+use noortype_engine::dictionary::{Dictionary, Word};
+use noortype_engine::engine::Engine;
+use noortype_engine::keys::qwerty;
+use noortype_engine::math::{Vec2, vec2};
 
 const WORDS: &str = "the\t255\nthere\t240\nthree\t210\nthey\t235\nthen\t225\nhello\t170\nhelp\t200\nhell\t150\nheld\t160\nworld\t215\n\
     word\t210\nwould\t235\nkeyboard\t150\nswipe\t120\nstop\t190\nshop\t180\nstep\t185\npeople\t230\npurple\t140\n\

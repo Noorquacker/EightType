@@ -3,12 +3,12 @@
 mod common;
 
 use common::*;
-use eighttype_engine::accents::{Chooser, accents};
-use eighttype_engine::completion::RecentWords;
-use eighttype_engine::composer::Rating;
-use eighttype_engine::dictionary::Word;
-use eighttype_engine::math::vec2;
-use eighttype_engine::text::Shift;
+use noortype_engine::accents::{Chooser, accents};
+use noortype_engine::completion::RecentWords;
+use noortype_engine::composer::Rating;
+use noortype_engine::dictionary::Word;
+use noortype_engine::math::vec2;
+use noortype_engine::text::Shift;
 
 const WORDS: &str = "the\t255\nthere\t240\nthree\t210\nhello\t170\nhell\t150\nworld\t215\nword\t210\nwould\t235\ngood\t225\n\
     god\t220\ngo\t240\nrare\t90\nrate\t200\ni\t255\t40\na\t250\nsee\t230\nyou\t250\nsoon\t200\nson\t205\n";

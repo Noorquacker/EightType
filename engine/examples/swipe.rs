@@ -11,9 +11,9 @@ mod common;
 use std::time::Instant;
 
 use common::*;
-use eighttype_engine::dictionary::Dictionary;
-use eighttype_engine::engine::Engine;
-use eighttype_engine::keys::qwerty;
+use noortype_engine::dictionary::Dictionary;
+use noortype_engine::engine::Engine;
+use noortype_engine::keys::qwerty;
 
 const WORDS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/main/assets/words.tsv");
 

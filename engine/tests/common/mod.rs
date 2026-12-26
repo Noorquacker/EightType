@@ -1,11 +1,11 @@
 //! Fingers that swipe and tap words on [`qwerty`], and somebody who types with them.
 #![allow(dead_code, reason = "not every test needs all of it")]
 
-use eighttype_engine::composer::{Composer, Suggestion};
-use eighttype_engine::dictionary::Dictionary;
-use eighttype_engine::engine::Engine;
-use eighttype_engine::keys::{Key, qwerty};
-use eighttype_engine::math::{Vec2, vec2};
+use noortype_engine::composer::{Composer, Suggestion};
+use noortype_engine::dictionary::Dictionary;
+use noortype_engine::engine::Engine;
+use noortype_engine::keys::{Key, qwerty};
+use noortype_engine::math::{Vec2, vec2};
 
 pub const FRAME: f64 = 1.0 / 60.0;
 

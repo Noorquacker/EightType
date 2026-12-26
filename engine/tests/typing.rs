@@ -1,11 +1,11 @@
 //! What needs no words: spaces, the backspace key, moving the cursor, letter case, and text as tokens.
 
-use eighttype_engine::context::tokens;
-use eighttype_engine::dictionary::Word;
-use eighttype_engine::gestures::{BackspaceAction, BackspaceKey, CursorDrag, CursorStep};
-use eighttype_engine::math::{Vec2, vec2};
-use eighttype_engine::spacing::{Edit, Spacing};
-use eighttype_engine::text::{as_word, lower, straight, upper};
+use noortype_engine::context::tokens;
+use noortype_engine::dictionary::Word;
+use noortype_engine::gestures::{BackspaceAction, BackspaceKey, CursorDrag, CursorStep};
+use noortype_engine::math::{Vec2, vec2};
+use noortype_engine::spacing::{Edit, Spacing};
+use noortype_engine::text::{as_word, lower, straight, upper};
 
 /// Words in brackets, everything else a key at a time; "_" is a space and "~" a pause.
 fn typed(keys: &str) -> String {

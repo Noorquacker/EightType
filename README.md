@@ -41,7 +41,7 @@ You need the Android SDK, JDK 17, the NDK (r27) and Rust from [rustup](https://r
 
     ./gradlew :app:assembleDebug
 
-`local.properties` takes `sdk.dir`, and if needed `eighttype.ndkPath`.
+`local.properties` takes `sdk.dir`, and if needed `noortype.ndkPath`.
 
 The engine is written in Rust and also runs on a desktop:
 

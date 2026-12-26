@@ -3,9 +3,9 @@
 mod common;
 
 use common::*;
-use eighttype_engine::keyboard::{Keyboard, Touch};
-use eighttype_engine::keys::KeyShape;
-use eighttype_engine::math::vec2;
+use noortype_engine::keyboard::{Keyboard, Touch};
+use noortype_engine::keys::KeyShape;
+use noortype_engine::math::vec2;
 
 fn keyboard(words: &str) -> Keyboard {
     let mut keys = Vec::new();
