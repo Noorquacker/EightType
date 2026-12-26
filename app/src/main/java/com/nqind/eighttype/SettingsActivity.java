@@ -51,7 +51,8 @@ public final class SettingsActivity extends Activity {
         /** Switches that are also in the keyboard's menu */
         private final SharedPreferences.OnSharedPreferenceChangeListener switched = (all, name) -> {
             Preference p = findPreference(name);
-            if (p instanceof SwitchPreference) ((SwitchPreference) p).setChecked(all.getBoolean(name, false));
+            if (p instanceof SwitchPreference) ((SwitchPreference) p).setChecked(all.getBoolean(name, ((SwitchPreference) p).isChecked()));
+            findPreference("period").setEnabled(all.getBoolean(Settings.COMPACT, false));
         };
 
         private FileObserver changes;  // the field above may add some
@@ -59,7 +60,9 @@ public final class SettingsActivity extends Activity {
         @Override
         public void onResume() {
             super.onResume();
-            getPreferenceManager().getSharedPreferences().registerOnSharedPreferenceChangeListener(switched);
+            SharedPreferences all = getPreferenceManager().getSharedPreferences();
+            all.registerOnSharedPreferenceChangeListener(switched);
+            findPreference("period").setEnabled(all.getBoolean(Settings.COMPACT, false));  // the opposite of what android:dependency does there
             countMisread();
             Handler here = new Handler(Looper.getMainLooper());
             changes = new FileObserver(getActivity().getFilesDir().getPath(), FileObserver.CLOSE_WRITE | FileObserver.DELETE) {

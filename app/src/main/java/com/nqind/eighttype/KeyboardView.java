@@ -210,8 +210,8 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
                 add(Kind.SHIFT, "", 0, top + 2 * row, side, row);
                 add(Kind.SYMBOLS, "123", 0, bottom, side, row);
                 if (settings.compact) {
-                    add(Kind.SPACE, "", side, bottom, 5 * key, row);
-                    add(Kind.TEXT, ".", side + 5 * key, bottom, key, row);
+                    add(Kind.SPACE, "", side, bottom, (settings.period ? 5 : 6) * key, row);
+                    if (settings.period) add(Kind.TEXT, ".", side + 5 * key, bottom, key, row);
                     add(Kind.PECK, "", side + 6 * key, bottom, key, row);
                 } else {
                     add(Kind.EMOJI, "", side, bottom, key, row);
