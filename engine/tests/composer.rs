@@ -180,6 +180,28 @@ fn capitals() {
     assert_eq!(u.swiped("world"), "World");
     u.composer.engine.clear();
 
+    for (text, capital) in [
+        ("Yes.", true),
+        ("Yes! ", true),
+        ("Yes?", true),
+        ("yes\n", true),
+        ("“Yes.” ", true),
+        ("(Yes!) ", true),
+        ("Yes. “", true),
+        ("Yes, ", false),
+        ("yes (", false),
+        ("Yes “", false),
+        ("Yes: ", false),
+    ] {
+        u.before(text);
+        assert_eq!(u.swiped("world"), if capital { "World" } else { "world" }, "{text}");
+        u.composer.engine.clear();
+    }
+    u.before("Yes. 5: ");
+    u.composer.end_sentence('?', u.now);
+    assert_eq!(u.swiped("world"), "World");
+    u.composer.engine.clear();
+
     // New words: the capital that starts a sentence is not part of them, others are.
     u.tapped("zorblax");
     u.commit("Zorblax");

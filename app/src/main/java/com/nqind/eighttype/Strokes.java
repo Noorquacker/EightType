@@ -46,6 +46,20 @@ final class Strokes {
         touching(pointer).lifted = true;
     }
 
+    boolean isTouching(int pointer) {
+        return touching(pointer) != null;
+    }
+
+    /** As if all fingers were lifted now, where they are. */
+    void liftAll(SwipeKeyboard keyboard, double time) {
+        for (Stroke s : strokes) {
+            if (s.lifted) continue;
+            double[] last = s.points.get(s.points.size() - 1);
+            keyboard.up(s.pointer, (float) last[0], (float) last[1], time);
+            s.lifted = true;
+        }
+    }
+
     void cancel(int pointer) {
         strokes.remove(touching(pointer));
     }

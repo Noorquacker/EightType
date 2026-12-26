@@ -60,7 +60,9 @@ public final class KeyboardService extends InputMethodService
     private String lastWord = "";  // if the cursor is behind it, maybe with a space in between
     private String touchedBefore = "", touchedAfter = "";  // the parts of the word that the cursor was put on
     private boolean strokesChanged, plain, secret;
-    private boolean spaceWaiting, shiftWaiting;  // pressed while a finger was still busy with the word before
+    // Pressed while a finger was still busy with the word before
+    private boolean shiftWaiting;
+    private final ArrayDeque<Runnable> waiting = new ArrayDeque<>();
     private int quote = NONE;  // the finger that may type an apostrophe outside of a word
     private float quoteX, quoteY;
     private double now;
@@ -257,7 +259,8 @@ public final class KeyboardService extends InputMethodService
         lastWord = asked = "";
         deleted.clear();
         capitalNext = false;
-        spaceWaiting = shiftWaiting = strokesChanged = false;
+        shiftWaiting = strokesChanged = false;
+        waiting.clear();
         InputConnection field = getCurrentInputConnection();
         if (field != null) field.finishComposingText();
         CharSequence text = field == null || plain ? null : field.getTextBeforeCursor(CONTEXT, 0);
@@ -759,11 +762,17 @@ public final class KeyboardService extends InputMethodService
                 else strokes.cancel(pointer);
             }
             if (action == KeyboardView.Action.UP) typePlain(x, y);
-            if (spaceWaiting && !keyboard.isTouching()) space();
+            typeWaiting();
+            return;
+        }
+        if (action != KeyboardView.Action.DOWN && !strokes.isTouching(pointer)) {  // see endStrokes()
+            if (action != KeyboardView.Action.MOVE) keyboard.cancel(pointer);
+            strokesDone();
             return;
         }
         switch (action) {
             case DOWN:
+                if (!waiting.isEmpty()) endStrokes(time);
                 if (settings.autospace && keyboard.startsNewWord(x, y, time)) {
                     finishWord();
                 } else if (settings.autospace && keyboard.firstWordDone(x, y, time)) {
@@ -825,9 +834,16 @@ public final class KeyboardService extends InputMethodService
             keyboard.move(pointer, x, y, time);
         } else {
             keyboard.cancel(pointer);
-            if (action == KeyboardView.Action.UP) typeSymbol(text);
+            if (action == KeyboardView.Action.UP) waiting.add(() -> typeSymbol(text));
             strokesDone();
         }
+    }
+
+    /** The next word begins, with a mark before it, and a finger is still down from the last one. */
+    private void endStrokes(double time) {
+        strokes.liftAll(keyboard, time);
+        strokesChanged = true;
+        strokesDone();
     }
 
     private void strokesDone() {
@@ -840,7 +856,11 @@ public final class KeyboardService extends InputMethodService
             wordEnds = needed < 0 ? Double.MAX_VALUE : now + needed;
         }
         if (shiftWaiting) shift();
-        if (spaceWaiting) space();
+        typeWaiting();
+    }
+
+    private void typeWaiting() {
+        while (!waiting.isEmpty() && !keyboard.isTouching()) waiting.poll().run();
     }
 
     // Long press
@@ -877,7 +897,9 @@ public final class KeyboardService extends InputMethodService
         } else if (Character.isLetter(rest.charAt(0))) {
             typePlain(rest.charAt(0));
         } else {
-            typeSymbol(rest);
+            String mark = rest;
+            waiting.add(() -> typeSymbol(mark));
+            strokesDone();
         }
     }
 
@@ -955,10 +977,24 @@ public final class KeyboardService extends InputMethodService
     }
 
     private void space() {
-        spaceWaiting = false;
+        if (plain) {
+            getCurrentInputConnection().commitText(" ", 1);
+            return;
+        }
         finishWord();
         apply(keyboard.insertSpace(before, now));
         if (before.endsWith(". ")) endSentence('.');
+    }
+
+    private void enter() {
+        finishWord();
+        if (sendDefaultEditorAction(true)) return;
+        before += "\n";
+        getCurrentInputConnection().commitText("\n", 1);
+        keyboard.resetSpacing();
+        keyboard.setTextBefore(before, now);
+        lastWord = "";
+        show();
     }
 
     private void typeSymbol(String text) {
@@ -1007,20 +1043,12 @@ public final class KeyboardService extends InputMethodService
                 keys.showSymbols(!keys.showsSymbols());
                 break;
             case SPACE:
-                if (plain) getCurrentInputConnection().commitText(" ", 1);
-                else if (keyboard.isTouching()) spaceWaiting = true;
-                else space();
+                waiting.add(this::space);
+                strokesDone();
                 break;
             case ENTER:
-                finishWord();
-                if (!sendDefaultEditorAction(true)) {
-                    before += "\n";
-                    getCurrentInputConnection().commitText("\n", 1);
-                    keyboard.resetSpacing();
-                    keyboard.setTextBefore(before, now);
-                    lastWord = "";
-                    show();
-                }
+                waiting.add(this::enter);
+                strokesDone();
                 break;
             case MORE:
                 keys.showMore();

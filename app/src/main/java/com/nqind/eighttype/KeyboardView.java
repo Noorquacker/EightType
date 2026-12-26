@@ -269,6 +269,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
                 float x = event.getX(index), y = event.getY(index);
                 Finger finger = new Finger(find(x, y), x, y);
                 if (finger.key == null) break;
+                releaseHeld(finger.key, time);
                 fingers.put(event.getPointerId(index), finger);
                 feedback.press(this);
                 send(finger, Action.DOWN, event.getPointerId(index), x, y, time);
@@ -306,6 +307,22 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         return true;
     }
 
+    /** Fast typists press the next key before they let go of this one. What was pressed first comes first. */
+    private void releaseHeld(KeyBox next, double time) {
+        if (!next.isLetter() && !inOrder(next)) return;
+        for (int i = fingers.size() - 1; i >= 0; --i) {
+            Finger held = fingers.valueAt(i);
+            if (!inOrder(held.key) || held.dragged) continue;
+            int pointer = fingers.keyAt(i);
+            fingers.removeAt(i);
+            send(held, Action.UP, pointer, held.x, held.y, time);
+        }
+    }
+
+    private static boolean inOrder(KeyBox key) {
+        return key.kind == Kind.TEXT && !key.isLetter() || key.kind == Kind.SPACE || key.kind == Kind.ENTER;
+    }
+
     private void send(Finger finger, Action action, int pointer, float x, float y, double time) {
         KeyBox b = finger.key;
         leaveTraces(finger, action, pointer, x, y, time);
@@ -335,14 +352,15 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
                 break;
             case MOVE:
                 pulls.move(pointer, x / unit, y / unit);
+                float way = (float) Math.hypot(x - finger.x, y - finger.y);
+                finger.x = x;
+                finger.y = y;
                 if (!letter) return;
                 traces.move(pointer, x, y, time);
                 curve.move(pointer, x, y);
-                finger.untilTick += Math.hypot(x - finger.x, y - finger.y) / unit;
+                finger.untilTick += way / unit;
                 if (finger.untilTick > TICK) feedback.tick(this);
                 finger.untilTick %= TICK;
-                finger.x = x;
-                finger.y = y;
                 break;
             default:
                 pulls.up(pointer);

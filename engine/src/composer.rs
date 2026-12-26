@@ -463,13 +463,16 @@ impl Composer {
     pub fn end_sentence(&mut self, mark: char, now: f64) {
         self.settle();
         let token = mark.to_string();
-        if !ends_sentence(&token) || self.before.last().is_none_or(|t| ends_sentence(t)) {
+        if !ends_sentence(&token) {
+            return;
+        }
+        self.sentence_start = true;
+        if self.before.last().is_none_or(|t| ends_sentence(t)) {
             return;
         }
         self.history.add(&token);
         self.before.push(token);
         self.last_time = now;
-        self.sentence_start = true;
         self.expect();
     }
 

@@ -136,9 +136,13 @@ pub fn as_word(text: &str) -> Word {
     word
 }
 
-/// Whether a sentence starts after this text, so that the next word gets a capital.
+/// Whether a sentence starts after this text, so that the next word gets a capital. Quotes and brackets may be in between.
 pub fn starts_sentence(text_before: &str) -> bool {
-    text_before.trim_end_matches([' ', '\t']).chars().next_back().is_none_or(|c| "\n\r.!?".contains(c))
+    text_before
+        .trim_end_matches(|c| " \t\u{a0}\"'()[]\u{2018}\u{2019}\u{201c}\u{201d}".contains(c))
+        .chars()
+        .next_back()
+        .is_none_or(|c| "\n\r.!?".contains(c))
 }
 
 /// What is only written right after another word, such as 'll and unlike 'cause.
