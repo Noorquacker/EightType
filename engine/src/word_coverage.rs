@@ -142,13 +142,18 @@ impl<'t> WordCoverage<'t> {
             for (i, slot) in c.slots.iter_mut().enumerate() {
                 let i = i as f32;
                 let narrow = tuning::SLOT_WIDTH.at(i * length / 20.0);
-                let w = tuning::SLOT_WEIGHT.at((p.soft_index - i / (SLOTS - 1) as f32 * length).abs() * narrow);
+                let at = i / (SLOTS - 1) as f32 * length;
+                let w = tuning::SLOT_WEIGHT.at((p.soft_index_near(at) - at).abs() * narrow);
                 if w > 0.01 {
                     p.record_keys(slot, w);
                 }
             }
         }
         if let Some(end) = timeline.spots_of(&timeline.all).next_back() {
+            // A finger that got to the last letter early waits there for the other one.
+            for p in timeline.spots_of(&timeline.stops).filter(|p| p.last_soft_index > end.soft_index) {
+                p.record_keys(&mut c.end, 1.0);
+            }
             for p in timeline.spots_of(&timeline.all).rev() {
                 let d = p.soft_distance(end).abs();
                 if (p.soft_index - end.soft_index).abs() > 1.5 && d > 1.5 {
@@ -167,11 +172,12 @@ impl<'t> WordCoverage<'t> {
     pub fn at_letter(&mut self, n: usize) -> &KeyCoverage {
         while self.letters.len() <= n {
             let mut c = KeyCoverage::default();
-            let window = LetterWindow::new(self.timeline, self.letters.len());
+            let n = self.letters.len();
+            let window = LetterWindow::new(self.timeline, n);
             let first = self.timeline.all.first().map_or(0.0, |&p| self.timeline.spots[p].soft_index);
             for p in self.timeline.spots_of(&self.timeline.all) {
                 let d = (p.soft_index - first).abs();
-                let w = window.weight(d);
+                let w = window.weight((p.soft_index_near(first + n as f32) - first).abs());
                 if w > 0.01 {
                     p.record_keys(&mut c, w);
                 }
@@ -241,10 +247,12 @@ impl<'t> WordCoverage<'t> {
         let last = t.stops.last().map_or(0.0, |&p| t.spots[p].soft_index);
         // Of its own, and with the help of the neighbours
         let slot = |p: &crate::timeline::Spot| {
-            let at = if t.end >= f64::from(0.01f32) && last != 0.0 { p.soft_index / last } else { 0.0 };
-            let i = (((spelling.len() - 1) as f32 * at) as i32).clamp(i32::MIN, spelling.len() as i32 - 1);
-            let from = (i - around as i32).max(0) as usize;
-            let to = ((i + around as i32 + 1).max(0) as usize).min(spelling.len());
+            let place = |index: f32| {
+                let at = if t.end >= f64::from(0.01f32) && last != 0.0 { index / last } else { 0.0 };
+                (((spelling.len() - 1) as f32 * at) as i32).min(spelling.len() as i32 - 1)
+            };
+            let from = (place(p.soft_index) - around as i32).max(0) as usize;
+            let to = ((place(p.last_soft_index) + around as i32 + 1).max(0) as usize).min(spelling.len());
             let own = spelling[from.min(to)..to].iter().fold(0.0, |best, &c| max(best, p.letter_coverage(c)));
             (own, own)
         };

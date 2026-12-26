@@ -66,6 +66,8 @@ pub struct Spot {
     pub look_ahead: usize,
     /// "Soft" indexes: the letter of the word this point is at, estimated. Over both fingers
     pub soft_index: f32,
+    /// The same when a resting finger leaves: it may type its letter whenever that is due, also again, while the other one goes on.
+    pub last_soft_index: f32,
     /// Of the other finger at this time
     pub other_soft_index: f32,
     /// Of this finger
@@ -105,6 +107,16 @@ impl Spot {
     pub fn letter_coverage(&self, letter: u8) -> f32 {
         let area = key_area(letter);
         self.keys.iter().rev().find(|k| key_area(k.letter) == area).map_or(0.0, |k| k.score / KeyHit::MAX_SCORE)
+    }
+
+    /// When the finger left, if it rested here before: it may have waited for the other one.
+    pub fn rested_until(&self) -> Option<f64> {
+        (self.focus_duration >= 0.05).then_some(self.leave_time)
+    }
+
+    /// The place in the word where the point is closest to `index`
+    pub fn soft_index_near(&self, index: f32) -> f32 {
+        clamp(index, self.soft_index, max(self.soft_index, self.last_soft_index))
     }
 
     pub fn record_keys(&self, coverage: &mut KeyCoverage, weight: f32) {
@@ -245,6 +257,7 @@ impl Timeline {
         t.sync_other_finger_index(2);
         t.sync_soft_index();
         t.sync_check_point_index();
+        t.sync_rests();
         for &p in &t.stops {
             let p = &t.spots[p];
             let time = (p.focus_time - t.start) as f32;
@@ -543,6 +556,18 @@ impl Timeline {
         let Some((from, _, index)) = last else { return };
         for &q in &self.all[from + 1..] {
             self.spots[q].soft_index = index;
+        }
+    }
+
+    fn sync_rests(&mut self) {
+        for i in 0..self.spots.len() {
+            let p = &self.spots[i];
+            let mut last = p.soft_index;
+            if let Some(until) = p.rested_until().filter(|_| p.important) {
+                let during = |q: &&Spot| q.finger != p.finger && p.time < q.time && q.time < until;
+                last = self.spots_of(&self.stops).filter(during).fold(last, |last, q| max(last, q.soft_index + 1.0));
+            }
+            self.spots[i].last_soft_index = last;
         }
     }
 

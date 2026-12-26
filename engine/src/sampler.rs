@@ -244,7 +244,8 @@ impl StrokeSampler {
         self.key != before
     }
 
-    /// The point the finger was at, as far as it did not turn since
+    /// The point the finger was at, as far as it did not turn since. Not one it only went for later: that would be a stop in the middle
+    /// of the way, where nobody stopped.
     fn point_at(&mut self, time: f64) -> Option<usize> {
         let mut best = None;
         let (mut least, mut turned) = (9999.0, 0.0);
@@ -252,7 +253,8 @@ impl StrokeSampler {
         for i in (0..count).rev() {
             let left = if i + 1 == count { self.end_time } else { self.points[i].leave_time };
             let d = (time - left).abs() as f32;
-            if best.is_none() || d < least {
+            let there = i == 0 || self.points[i - 1].leave_time <= time;
+            if there && (best.is_none() || d < least) {
                 least = d;
                 best = Some(i);
             }

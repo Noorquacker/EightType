@@ -564,11 +564,14 @@ impl<'a> Search<'a> {
             }
             let Some(ways) = Ways::new(p, key.letter) else { continue };
 
+            // A finger that rests waits for its turn.
+            let due = if p.point == point { q.time } else { q.rested_until().map_or(q.time, |until| min(p.latest_time, until)) };
             let after_last = 0.01 + f.time;
             let (time, touch_time) = if q.focus_duration < 0.12 {
-                (max(q.settle_time, after_last), q.settle_time)
+                let at = if due > q.time { max(q.settle_time, 0.01 + due) } else { q.settle_time };
+                (max(at, after_last), at)
             } else {
-                let at = 0.01 + q.time;
+                let at = 0.01 + max(q.time, due);
                 (max(at, after_last), if at > after_last { at } else { min(after_last, q.leave_time + -0.01) })
             };
             self.branch(p, path, &ways, Touch { point, key, time, touch_time });

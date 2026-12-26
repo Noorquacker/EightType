@@ -197,3 +197,72 @@ fn nobody_rests_on_a_double_letter_at_the_end() {
         e.clear();
     }
 }
+
+/// What a phone tells of a finger: the screen's own samples and one made up for each frame, all in whole milliseconds.
+fn as_reported(events: &[Event], phase: f64) -> Vec<Event> {
+    let ms = |time: f64| (time * 1000.0).round() / 1000.0;
+    let mut out = Vec::new();
+    let mut frame = phase;
+    for pair in events.windows(2) {
+        out.push(Event { time: ms(pair[0].time), ..pair[0] });
+        while frame < pair[1].time {
+            if frame > pair[0].time {
+                let part = (frame - pair[0].time) / (pair[1].time - pair[0].time);
+                out.push(Event { time: ms(frame), action: Action::Move, pos: pair[0].pos.lerp(pair[1].pos, part as f32), ..pair[0] });
+            }
+            frame += FRAME;
+        }
+    }
+    out.extend(events.last().map(|e| Event { time: ms(e.time), ..*e }));
+    out
+}
+
+/// A finger that just turned around had not stopped on the key behind the corner, whenever the phone happened to look.
+#[test]
+fn a_millisecond_makes_no_other_word() {
+    let words = Dictionary::parse("hello\t170\nhell\t150\nhe\t240\nbe\t240\nbet\t170\nher\t235\n");
+    let mut engine = Engine::new(qwerty(540));
+    for i in 0..1000u32 {
+        let style = Style { letter_time: 0.1 + f64::from(i % 37) * 0.001, seed: u64::from(i), ..ONE_FINGER };
+        let events = as_reported(&swipe("hello", style), f64::from(i % 17) * 0.001);
+        // A long way over the l may be two of them.
+        let found = [best(&mut engine, &words, &events), engine.candidates(&words, 2)[1].text.clone()];
+        assert!(found.contains(&"hello".to_owned()), "{i}: {found:?}");
+    }
+}
+
+/// Two thumbs: one stays where it is, or gets to its next key early, while the other one goes on.
+#[test]
+fn a_thumb_may_wait() {
+    let words =
+        Dictionary::parse("conclusion\t180\ncollusion\t110\ncon\t160\nelectrical\t180\nelected\t170\nthis\t250\nthai\t160\nthin\t170\n");
+    let mut engine = Engine::new(qwerty(540));
+    let mut swiped = |word: &str, thumbs: [&[(char, f64)]; 2]| {
+        let mut events = Vec::new();
+        for (finger, stays) in (0..).zip(thumbs) {
+            // Each key with the time when the thumb leaves it; it takes 0.1 s to the next one.
+            let begin = if finger == 0 { 0.0 } else { 0.11 };
+            let end = stays[stays.len() - 1].1;
+            for i in 0.. {
+                let time = begin + f64::from(i) / 120.0;
+                if time >= end {
+                    break;
+                }
+                let at = stays.iter().position(|s| time < s.1).unwrap_or(0);
+                let mut pos = key_center(stays[at].0);
+                if at > 0 {
+                    pos = key_center(stays[at - 1].0).lerp(pos, ((time - stays[at - 1].1) / 0.1).min(1.0) as f32);
+                }
+                events.push(Event { time, finger, action: if i == 0 { Action::Down } else { Action::Move }, pos });
+            }
+            events.push(Event { time: end, finger, action: Action::Up, pos: key_center(stays[stays.len() - 1].0) });
+        }
+        events.sort_by(|a, b| a.time.total_cmp(&b.time));
+        assert_eq!(best(&mut engine, &words, &events), word);
+    };
+    swiped(
+        "conclusion",
+        [&[('c', 0.52), ('s', 0.68)], &[('o', 0.13), ('n', 0.36), ('l', 0.46), ('u', 0.68), ('i', 0.8), ('o', 0.91), ('n', 1.03)]],
+    );
+    swiped("this", [&[('t', 0.03), ('s', 0.37)], &[('h', 0.14), ('i', 0.26)]]);
+}
