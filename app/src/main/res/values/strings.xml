@@ -56,6 +56,10 @@
     <string name="delete">Delete</string>
     <string name="hold">Long press after</string>
     <string name="top_bar">Top bar</string>
+    <string name="compact">Compact: words in the space bar</string>
+    <string name="compact_about">Like Nintype 2, without a top bar. Flick a word in the space bar up or down for another one, hold the space bar for the menu</string>
+    <string name="back">Back</string>
+    <string name="compact_button">Compact</string>
     <string name="bar">Words in the top bar</string>
     <string name="bar_height">Height of the top bar</string>
     <string name="phrases">Next words</string>

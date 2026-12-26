@@ -4,11 +4,14 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.FileObserver;
 import android.os.Handler;
 import android.os.Looper;
+import android.preference.Preference;
 import android.preference.PreferenceFragment;
+import android.preference.SwitchPreference;
 import android.provider.Settings.Secure;
 import android.text.InputType;
 import android.view.View;
@@ -45,11 +48,18 @@ public final class SettingsActivity extends Activity {
 
         // Swipes that were misread
 
+        /** Switches that are also in the keyboard's menu */
+        private final SharedPreferences.OnSharedPreferenceChangeListener switched = (all, name) -> {
+            Preference p = findPreference(name);
+            if (p instanceof SwitchPreference) ((SwitchPreference) p).setChecked(all.getBoolean(name, false));
+        };
+
         private FileObserver changes;  // the field above may add some
 
         @Override
         public void onResume() {
             super.onResume();
+            getPreferenceManager().getSharedPreferences().registerOnSharedPreferenceChangeListener(switched);
             countMisread();
             Handler here = new Handler(Looper.getMainLooper());
             changes = new FileObserver(getActivity().getFilesDir().getPath(), FileObserver.CLOSE_WRITE | FileObserver.DELETE) {
@@ -67,6 +77,7 @@ public final class SettingsActivity extends Activity {
         public void onPause() {
             super.onPause();
             changes.stopWatching();
+            getPreferenceManager().getSharedPreferences().unregisterOnSharedPreferenceChangeListener(switched);
         }
 
         private void countMisread() {

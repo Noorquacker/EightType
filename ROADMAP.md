@@ -12,8 +12,10 @@ The goal: somebody who loved Nintype can switch without missing it. In order of 
 - [x] Sentences and paragraphs should start capitalized by default. Keyboard right now starts all lowercased. This should be a setting
 - [x] Space bar swiping up/down looks like it's acting as a word chooser. This is not a Nintype feature? Remove this unless there seems
       to be a clear reason why it was added
+- [x] Woops, I forgot this one: combining the spacebar and topbar. Topbar word suggestions appear on the spacebar instead, and you can flick
+      up/down on the words, or single-tap on the space to just space. Or do nothing for autospace if enabled! This is a NinType 2 feature
 
-Uhm, that might be it for now. After this comes stuff that makes it feel a lot more like nintype.
+NinType 2 features would be interesting if I could get my hands on the project. It's free now!
 
 The rest of this are AI-generated
 

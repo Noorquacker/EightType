@@ -30,7 +30,7 @@ what they say.
 | `engine/src/jni.rs`, `engine/android/` | The native methods, and `SwipeKeyboard.java`, the only class the app needs to know |
 | `app/.../KeyboardService.java` | The input method: what is typed, the bar, panels, modes |
 | `app/.../KeyboardView.java` | Keys: layout, touches, the frames, and in which order things are drawn |
-| `app/.../TopBar.java`, `FlowBar.java` | The bar: the flowing text of Nintype (`FlowBar`), or slots, or a list |
+| `app/.../TopBar.java`, `FlowBar.java` | The bar: the flowing text of Nintype (`FlowBar`), or slots, or a list. In compact mode the former is in the space bar, and `KeyboardView` gets its touches |
 | `app/.../Strokes.java`, `Misreadings.java` | Touches of the word being typed; those of words that were corrected, in a file if the user wants |
 | `app/.../Rainbow.java`, `Shimmer.java` | Moving colors of the rainbow theme; its curve, that glows and bursts into streaks |
 | `app/.../Speed.java` | Words per minute for the space bar |

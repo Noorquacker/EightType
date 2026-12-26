@@ -4,9 +4,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.graphics.RectF;
 import android.inputmethodservice.InputMethodService;
 import android.os.SystemClock;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.View;
@@ -16,6 +18,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,6 +53,7 @@ public final class KeyboardService extends InputMethodService
     private Emoji emoji;
     private View column;  // what is visible
     private TopBar bar;
+    private FlowBar flow;  // in the bar or in the space bar; null for the other kinds of bars
     private ImageView peckButton;
     private FrameLayout area;  // of the keys, or a panel in front of them
     private KeyboardView keys;
@@ -157,6 +161,11 @@ public final class KeyboardService extends InputMethodService
         area = new FrameLayout(this);
         area.setClipChildren(false);
         area.addView(keys);
+        flow = settings.compact ? new FlowBar(this, settings, colors, this) : bar.flow;
+        if (settings.compact) {
+            bar.setVisibility(View.GONE);
+            area.addView(flow, new FrameLayout.LayoutParams(0, 0));
+        }
         panel = null;
 
         LinearLayout visible = new LinearLayout(this);
@@ -422,11 +431,11 @@ public final class KeyboardService extends InputMethodService
         bar.setOn(peckButton, pecking);
         bar.clear();
         bar.setFlowing(asked.isEmpty() || plain);
-        if (bar.flow != null && (asked.isEmpty() || plain)) showFlow();
+        if (flow != null && (asked.isEmpty() || plain)) showFlow();
         if (plain) return;
         if (!asked.isEmpty()) {
             showWord();
-        } else if (bar.flow != null) {
+        } else if (flow != null) {
             return;
         } else if (settings.bar.equals("slots")) {
             showSlots();
@@ -466,8 +475,8 @@ public final class KeyboardService extends InputMethodService
         }
         boolean gap = !plain && keyboard.needsSpace(before, typed.length > 0 ? typed[0].text : "a");
         boolean inside = typed.length == 0 && !touchedAfter.isEmpty();  // the cursor is in a word
-        bar.flow.show(plain ? new ArrayList<>() : columns(), open, gap, inside ? touchedBefore.length() : -1);
-        bar.flow.setLetters(typed.length > 0 ? keyboard.letters()[0] : 0, 0);
+        flow.show(plain ? new ArrayList<>() : columns(), open, gap, inside ? touchedBefore.length() : -1);
+        flow.setLetters(typed.length > 0 ? keyboard.letters()[0] : 0, 0);
     }
 
     /** The last words before the cursor, of its paragraph, with all that is between them. */
@@ -613,15 +622,34 @@ public final class KeyboardService extends InputMethodService
         finishWord();
         closePanel();
         ask("");
+        // Without the bar there has to be another way back.
+        if (settings.compact && (view instanceof ClipPanel || view instanceof EditPanel)) view = withDone(view);
         panel = view;
         area.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, keys.getHeight()));
         keys.setVisibility(View.INVISIBLE);
+        placeFlow();
+    }
+
+    private View withDone(View panel) {
+        LinearLayout all = new LinearLayout(this);
+        all.setOrientation(LinearLayout.VERTICAL);
+        all.addView(panel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        TextView done = new TextView(this);
+        done.setText("abc");
+        done.setTextSize(16);
+        done.setGravity(Gravity.CENTER);
+        done.setTextColor(colors.text);
+        done.setBackgroundColor(colors.background);
+        done.setOnClickListener(v -> closePanel());
+        all.addView(done, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.round(44 * getResources().getDisplayMetrics().density)));
+        return all;
     }
 
     private void closePanel() {
         if (panel != null) area.removeView(panel);
         panel = null;
         keys.setVisibility(View.VISIBLE);
+        placeFlow();
     }
 
     private void togglePanel(Class<? extends View> type) {
@@ -656,9 +684,11 @@ public final class KeyboardService extends InputMethodService
             switchPrivate();
         });
         tiles.add(R.drawable.speed, R.string.speed_button, settings.speed, () -> Settings.set(this, Settings.SPEED, !settings.speed));
+        tiles.add(R.drawable.compact, R.string.compact_button, settings.compact, () -> Settings.set(this, Settings.COMPACT, !settings.compact));
         tiles.add(R.drawable.words, R.string.my_words, false, () -> open(WordsActivity.class));
         tiles.add(R.drawable.settings, R.string.settings, false, () -> open(SettingsActivity.class));
         tiles.add(R.drawable.keyboard, R.string.other_keyboard, false, () -> getSystemService(InputMethodManager.class).showInputMethodPicker());
+        if (settings.compact) tiles.add(R.drawable.back, R.string.back, false, this::closePanel);
         return tiles;
     }
 
@@ -736,6 +766,30 @@ public final class KeyboardService extends InputMethodService
         this.width = width;
         keyboard.setLayout(letters, bounds, width);
         if (misreadings != null) misreadings.setLayout(letters, bounds, width);
+        if (settings.compact) keys.post(this::placeFlow);  // this may be in the middle of a layout
+    }
+
+    /** Over the space bar */
+    private void placeFlow() {
+        RectF at = panel == null && settings.compact ? keys.wordBounds() : null;
+        if (!settings.compact) return;
+        flow.setVisibility(at == null ? View.INVISIBLE : View.VISIBLE);
+        if (at == null) return;
+        FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(Math.round(at.width()), Math.round(at.height()));
+        place.leftMargin = Math.round(at.left);
+        place.topMargin = Math.round(at.top);
+        flow.setLayoutParams(place);
+    }
+
+    @Override
+    public boolean onFlick(float x, boolean up) {
+        if (!plain) flow.flick(x - flow.getLeft(), up);
+        return !plain;
+    }
+
+    @Override
+    public void onSpaceHeld() {
+        togglePanel(TilePanel.class);
     }
 
     @Override
@@ -871,7 +925,7 @@ public final class KeyboardService extends InputMethodService
     private void startChoices() {
         String own = symbol != null ? symbol : String.valueOf(keys.letterOf(lastPointer));
         int column = "qwertyuiop".indexOf(own);
-        String above = own.equals(".") ? PUNCTUATION : column >= 0 && !settings.numberRow ? SwipeKeyboard.topRowSymbols(column) : "";
+        String above = own.equals(".") ? settings.compact ? PUNCTUATION.replace("!", "!,") : PUNCTUATION : column >= 0 && !settings.numberRow ? SwipeKeyboard.topRowSymbols(column) : "";
         String[] all = keyboard.startChoices(lastPointer, own.charAt(0), above);
         if (all.length < 2) return;  // nothing else than the key itself
         strokes.cancel(lastPointer);
@@ -1061,6 +1115,9 @@ public final class KeyboardService extends InputMethodService
             case NUMBERS:
                 keys.show(Page.NUMBERS);
                 break;
+            case PECK:
+                switchPecking();
+                break;
             case EMOJI:
                 togglePanel(EmojiPanel.class);
                 break;
@@ -1179,9 +1236,9 @@ public final class KeyboardService extends InputMethodService
     @Override
     public void onFrame(double time, float elapsed) {
         keyboard.frame(time);
-        if (bar.flow != null && !plain && !pecking) {
+        if (flow != null && !plain && !pecking) {
             int[] letters = keyboard.letters();
-            bar.flow.setLetters(letters[0], letters[1]);
+            flow.setLetters(letters[0], letters[1]);
         }
         if (choosing == NONE && keyboard.isHeld(lastPointer, settings.hold)) startChoices();
         BackspaceStep[] steps = keyboard.backspaceFrame(elapsed);

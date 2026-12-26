@@ -13,9 +13,12 @@ import java.util.List;
 /**
  * The text as it is typed, as in Nintype: it flows to the left, each word with the two next best ones above and below. Swiped up or
  * down, a word trades places with the one that is there. While fingers swipe, a dot for each letter pushes the text along.
+ *
+ * As in Nintype 2, it can also be in the space bar. Then touches are for the keys, which call flick().
  */
 final class FlowBar extends View {
-    static final int HEIGHT = 64;  // units, all other lengths are in them, too
+    static final float HEIGHT = 64;  // units, all other lengths are in them, too
+    private static final float HEIGHT_IN_SPACE_BAR = 74;  // smaller words, so that more of them fit
 
     interface Listener {
         /** Another word is chosen for one of the columns. */
@@ -87,6 +90,7 @@ final class FlowBar extends View {
 
     private final Colors colors;
     private final Listener listener;
+    private final boolean inSpaceBar;
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF();
     private float unit = 1;
@@ -108,6 +112,7 @@ final class FlowBar extends View {
 
     FlowBar(Context context, Settings settings, Colors colors, Listener listener) {
         super(context);
+        inSpaceBar = settings.compact;
         this.colors = colors;
         this.listener = listener;
         text.setTypeface(settings.typeface(context));
@@ -122,7 +127,7 @@ final class FlowBar extends View {
 
     @Override
     protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-        unit = height / (float) HEIGHT;
+        unit = height / (inSpaceBar ? HEIGHT_IN_SPACE_BAR : HEIGHT);
         text.setTextSize(SIZE * unit);
         for (Column c : done) measure(c);
         if (open != null) measure(open);
@@ -252,7 +257,7 @@ final class FlowBar extends View {
         canvas.save();
         canvas.clipRect(0, 0, getWidth(), getHeight());
         canvas.scale(unit, unit);
-        canvas.translate(getWidth() / unit - MARGIN + scroll, HEIGHT / 2f);  // the right end of the line
+        canvas.translate(getWidth() / unit - MARGIN + scroll, getHeight() / unit / 2);  // the right end of the line
         text.setTextSize(SIZE);
         float push = push();
         if (dots.value > 0.5f) drawDots(canvas);
@@ -264,7 +269,9 @@ final class FlowBar extends View {
         for (Column c : done) {
             float x = -push - c.x.value;
             if (x + c.width < -scroll - getWidth() / unit || x - c.width > MARGIN - scroll) continue;
-            drawColumn(canvas, c, x, 1, time);
+            // In the space bar there is more next to it, so words fade before they are cut.
+            float out = inSpaceBar ? Math.max(c.width / 2 - x - getWidth() / unit + MARGIN - scroll, 0) : 0;
+            drawColumn(canvas, c, x, Math.max(1 - 2 * out / Math.max(c.width, 1), 0), time);
             drawAfter(canvas, c.after, x + c.wordWidth / 2, x + c.width / 2);
         }
         Column last = done.isEmpty() ? null : done.get(done.size() - 1);
@@ -378,8 +385,14 @@ final class FlowBar extends View {
         postInvalidateOnAnimation();
     }
 
-    private Column find(float px) {
-        float x = (px / unit) - (getWidth() / unit - MARGIN + scroll), least = SLACK;
+    /** The word closest to `px` trades places with the one above or below, if there is one. */
+    void flick(float px, boolean up) {
+        Column c = find(px, Float.MAX_VALUE);
+        if (c != null) swipe(c, up);
+    }
+
+    private Column find(float px, float slack) {
+        float x = (px / unit) - (getWidth() / unit - MARGIN + scroll), least = slack;
         Column best = null;
         List<Column> all = new ArrayList<>(done);
         if (open != null) all.add(open);
@@ -403,6 +416,7 @@ final class FlowBar extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (inSpaceBar) return false;
         float dx = (event.getX() - startX) / unit, dy = (event.getY() - startY) / unit;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -411,7 +425,7 @@ final class FlowBar extends View {
                 startX = event.getX();
                 startY = event.getY();
                 scrolled = scroll;
-                touched = find(startX);
+                touched = find(startX, SLACK);
                 if (touched != null) postDelayed(hold, HOLD);
                 return true;
             case MotionEvent.ACTION_MOVE:

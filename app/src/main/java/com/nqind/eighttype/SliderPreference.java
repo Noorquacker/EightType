@@ -59,6 +59,8 @@ public final class SliderPreference extends Preference {
         TextView title = view.findViewById(android.R.id.title);
         SeekBar slider = view.findViewById(R.id.slider);
         slider.setOnSeekBarChangeListener(null);
+        slider.setEnabled(isEnabled());
+        title.setEnabled(isEnabled());
         slider.setMax((most - least) / step);
         slider.setProgress((value - least) / step);
         title.setText(getTitle() + ": " + value + unit);

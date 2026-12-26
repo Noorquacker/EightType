@@ -8,9 +8,9 @@ import android.util.DisplayMetrics;
 
 /** What the user chose, as of now. The names and values are those of res/xml/settings.xml. */
 final class Settings {
-    static final String AUTOSPACE = "pauses", PECK = "peck", SPEED = "speed";
+    static final String AUTOSPACE = "pauses", PECK = "peck", SPEED = "speed", COMPACT = "compact";
 
-    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread;
+    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, compact;
     final float pause, hold;  // seconds
     final float barHeight;  // 1 is usual
     private final float height;  // of a row, as a part of the keyboard's width
@@ -39,6 +39,7 @@ final class Settings {
         // Before 0.0.4 there was only a switch for the slots.
         if (s.contains("slots")) s.edit().putString("bar", s.getBoolean("slots", false) ? "slots" : "flow").remove("slots").apply();
         bar = s.getString("bar", "flow");
+        compact = s.getBoolean(COMPACT, false);
         theme = s.getString("theme", "classic");
         accent = s.getString("accent", "blue");
         borders = s.getBoolean("borders", true);

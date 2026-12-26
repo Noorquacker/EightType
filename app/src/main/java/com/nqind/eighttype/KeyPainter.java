@@ -85,7 +85,10 @@ final class KeyPainter {
 
     /** In peck mode every key has an outline. */
     void setPecking(boolean pecking) {
-        if (this.pecking != pecking) shapes = null;
+        if (this.pecking != pecking) {
+            shapes = null;
+            Arrays.fill(labels, null);
+        }
         this.pecking = pecking;
     }
 
@@ -103,7 +106,7 @@ final class KeyPainter {
                 if (colors.classic) fill.setShader(new LinearGradient(0, k.bounds.top, 0, k.bounds.bottom, colors.key, colors.special, Shader.TileMode.CLAMP));
                 if (color != colors.background) drawShape(canvas, k.bounds, colors.classic && color != 0 ? 0xff000000 : color);
                 fill.setShader(null);
-                if (k.kind == KeyBox.Kind.SPACE && !settings.borders && !settings.speed) drawSpace(canvas, k.bounds);
+                if (k.kind == KeyBox.Kind.SPACE && !settings.borders && !settings.speed && !settings.compact) drawSpace(canvas, k.bounds);
                 if (pecking) drawOutline(canvas, k.bounds, colors.outline, 2);
             }
             shapesPaint = KeyMesh.paint(shapes);
@@ -240,7 +243,7 @@ final class KeyPainter {
         if (icon != 0) {
             Drawable image = icons.get(icon);
             if (image == null) icons.put(icon, image = context.getDrawable(icon).mutate());
-            image.setTint(colors.letters);
+            image.setTint(k.kind == KeyBox.Kind.PECK && pecking ? colors.accent : colors.letters);
             int half = Math.round(size * 0.2f), x = Math.round(b.centerX()), y = Math.round(b.centerY());
             image.setBounds(x - half, y - half, x + half, y + half);
             image.draw(canvas);
@@ -256,11 +259,13 @@ final class KeyPainter {
         drawText(canvas, k.hint, b.centerX(), b.top + size * 0.2f, colors.hint);
     }
 
-    /** In the space bar: words per minute, and below that how long it has been. */
+    /** In the space bar, or a part of it: words per minute, and below that how long it has been. */
     void drawSpeed(Canvas canvas, RectF bounds, float wordsPerMinute, double seconds) {
         int pale = colors.letters & 0xffffff | 0x80000000;
+        String words = Math.round(wordsPerMinute) + " wpm";
         label.setTextSize(size * 0.56f);
-        drawText(canvas, Math.round(wordsPerMinute) + " wpm", bounds.centerX(), bounds.centerY() - size * 0.06f, pale);
+        label.setTextSize(size * 0.56f * Math.min((bounds.width() - 4 * gap) / label.measureText(words), 1));
+        drawText(canvas, words, bounds.centerX(), bounds.centerY() - size * 0.06f, pale);
         label.setTextSize(size * 0.17f);
         long all = Math.round(seconds);
         drawText(canvas, String.format(Locale.ROOT, "%d:%02d", all / 60, all % 60), bounds.centerX(), bounds.bottom - size * 0.2f, pale);
@@ -272,6 +277,7 @@ final class KeyPainter {
             case BACKSPACE: return R.drawable.backspace;
             case EMOJI: return R.drawable.emoji;
             case NUMBERS: return R.drawable.numbers;
+            case PECK: return R.drawable.peck;
             case ENTER: return enterIcon;
             default: return 0;
         }

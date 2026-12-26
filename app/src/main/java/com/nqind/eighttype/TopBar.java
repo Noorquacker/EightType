@@ -17,7 +17,7 @@ final class TopBar extends LinearLayout {
 
     private final Settings settings;
     private final Colors colors;
-    final FlowBar flow;  // null for the other kinds of bars
+    final FlowBar flow;  // null for the other kinds of bars, or if it is in the space bar
     private final HorizontalScrollView scroll;
     private final LinearLayout strip;
     private final int margin;
@@ -34,7 +34,7 @@ final class TopBar extends LinearLayout {
         scroll.setFillViewport(true);
         scroll.addView(strip);
         addView(scroll, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
-        flow = settings.bar.equals("flow") ? new FlowBar(context, settings, colors, listener) : null;
+        flow = settings.bar.equals("flow") && !settings.compact ? new FlowBar(context, settings, colors, listener) : null;
         if (flow != null) addView(flow, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
     }
 

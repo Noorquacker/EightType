@@ -30,6 +30,12 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         /** The space bar is dragged. */
         void onCursor(Action action, float x, float y, float keyWidth, float keyHeight);
 
+        /** On the space bar, if the words are there. False if this field has none, so that the cursor may move. */
+        boolean onFlick(float x, boolean up);
+
+        /** The same: it is held. */
+        void onSpaceHeld();
+
         void onKey(Kind key, String text, double time);
 
         void onFrame(double time, float elapsed);
@@ -41,8 +47,9 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     // As in Nintype
     private static final String[] SYMBOLS = {DIGITS, "-/:;()$&@\""}, MORE = {"[]{}#%^*+=", "_\\|~<>£€¥•"}, NUMBERS = {"()123= ", "%/456-+", ".789", "*0#"};
     private static final double FLASH = 0.2;
+    private static final float HOLD_SPACE = 1.5f;  // times longer than letters: thumbs may rest there
     private static final float SLOWEST = 10;  // that is shown as a speed
-    private static final float TICK = 20, SLIDE = 16;  // units; see KeyPainter. The last one is where a tap ends.
+    private static final float TICK = 20, SLIDE = 16, FLICK = 12;  // units; see KeyPainter. The last ones are where a tap ends, and when it is lifted.
 
     enum Page { LETTERS, SYMBOLS, MORE, NUMBERS }
 
@@ -51,7 +58,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         final KeyBox key;
         final float startX, startY;
         float x, y, untilTick;
-        boolean dragged;
+        boolean dragged, done;  // the latter: whatever else it does means nothing
 
         Finger(KeyBox key, float x, float y) {
             this.key = key;
@@ -199,10 +206,16 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
                 arrangeLetters(key, top, row);
                 add(Kind.SHIFT, "", 0, top + 2 * row, side, row);
                 add(Kind.SYMBOLS, "123", 0, bottom, side, row);
-                add(Kind.EMOJI, "", side, bottom, key, row);
-                add(Kind.TEXT, ",", side + key, bottom, key, row);
-                add(Kind.SPACE, "", side + 2 * key, bottom, 4 * key, row);
-                add(Kind.TEXT, ".", side + 6 * key, bottom, key, row);
+                if (settings.compact) {
+                    add(Kind.SPACE, "", side, bottom, 5 * key, row);
+                    add(Kind.TEXT, ".", side + 5 * key, bottom, key, row);
+                    add(Kind.PECK, "", side + 6 * key, bottom, key, row);
+                } else {
+                    add(Kind.EMOJI, "", side, bottom, key, row);
+                    add(Kind.TEXT, ",", side + key, bottom, key, row);
+                    add(Kind.SPACE, "", side + 2 * key, bottom, 4 * key, row);
+                    add(Kind.TEXT, ".", side + 6 * key, bottom, key, row);
+                }
             } else {
                 String[] rows = page == Page.MORE ? MORE : SYMBOLS;
                 addRow(rows[0], 0, top, key, row);
@@ -277,6 +290,23 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
 
     private void add(Kind kind, String text, float x, float y, float width, float height) {
         keys.add(new KeyBox(kind, text, false, new RectF(x, y, x + width, y + height)));
+    }
+
+    /** Where words go in the space bar, with room for the speed on the left. Null if there is none on this page. */
+    RectF wordBounds() {
+        for (KeyBox b : keys) {
+            if (b.kind != Kind.SPACE) continue;
+            RectF words = new RectF(b.bounds);
+            words.inset(4 * painter.unit, 2 * painter.unit);
+            if (settings.speed) words.left = speedBounds(b).right;
+            return words;
+        }
+        return null;
+    }
+
+    private RectF speedBounds(KeyBox space) {
+        RectF all = space.bounds;
+        return settings.compact ? new RectF(all.left, all.top, all.left + 1.3f * getWidth() / 10, all.bottom) : all;
     }
 
     private KeyBox find(float x, float y) {
@@ -366,12 +396,34 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             listener.onSymbol(action, pointer, b.text, x, y, time);
         } else if (b.kind == Kind.BACKSPACE) {
             listener.onBackspace(action, x, y, getWidth() / 10f);
-        } else if (b.kind == Kind.SPACE && (finger.dragged || (action == Action.MOVE && Math.hypot(x - finger.startX, y - finger.startY) > SLIDE * painter.unit))) {
-            listener.onCursor(finger.dragged ? action : Action.DOWN, x, y, getWidth() / 10f, getHeight() / rows());
-            finger.dragged = true;
+        } else if (b.kind == Kind.SPACE && (finger.done || dragSpace(finger, action, x, y))) {
+            return;
         } else if (action == Action.UP) {
             listener.onKey(b.kind, b.text, time);
         }
+    }
+
+    /** False if it still may be a tap. */
+    private boolean dragSpace(Finger finger, Action action, float x, float y) {
+        float dx = x - finger.startX, dy = y - finger.startY, across = Math.abs(dx) / painter.unit, along = Math.abs(dy) / painter.unit;
+        if (!finger.dragged) {
+            if (settings.compact && action == Action.DOWN) postDelayed(() -> holdSpace(finger), Math.round(settings.hold * HOLD_SPACE * 1000));
+            if (settings.compact && along > across && along > (action == Action.UP ? FLICK : SLIDE) && listener.onFlick(finger.startX, dy < 0)) {
+                finger.dragged = finger.done = true;
+                return true;
+            }
+            if (action != Action.MOVE || Math.max(across, along) <= SLIDE) return false;
+        }
+        listener.onCursor(finger.dragged ? action : Action.DOWN, x, y, getWidth() / 10f, getHeight() / rows());
+        finger.dragged = true;
+        return true;
+    }
+
+    private void holdSpace(Finger finger) {
+        if (finger.dragged || fingers.size() != 1 || fingers.valueAt(0) != finger) return;
+        finger.dragged = finger.done = true;
+        feedback.hold(this);
+        listener.onSpaceHeld();
     }
 
     private void leaveTraces(Finger finger, Action action, int pointer, float x, float y, double time) {
@@ -452,7 +504,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         traces.drawKeys(canvas, lastFrame);
         curve.draw(canvas, lastFrame);
         painter.drawLabels(canvas, pulls);
-        for (KeyBox b : keys) if (b.kind == Kind.SPACE && settings.speed && speed.value > SLOWEST) painter.drawSpeed(canvas, b.bounds, speed.value, seconds);
+        for (KeyBox b : keys) if (b.kind == Kind.SPACE && settings.speed && speed.value > SLOWEST) painter.drawSpeed(canvas, speedBounds(b), speed.value, seconds);
         if (choices == null) traces.draw(canvas, lastFrame);
         else for (int i = 0; i < choices.length; ++i) {
             painter.drawChoice(canvas, new RectF(choiceBounds[4 * i], choiceBounds[4 * i + 1], choiceBounds[4 * i + 2], choiceBounds[4 * i + 3]), choices[i].charAt(0), i == chosen);
