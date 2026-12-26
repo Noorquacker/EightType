@@ -33,7 +33,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         /** On the space bar, if the words are there. False if this field has none, so that the cursor may move. */
         boolean onFlick(float x, boolean up);
 
-        /** Shift was flicked down, or enter up, for this mark. False if that means nothing in this field. */
+        /** Shift was flicked down, or 123 or enter up, for this mark. False if that means nothing in this field. */
         boolean onMark(String mark);
 
         /** The space bar is held, if the words are there. */
@@ -416,7 +416,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     /** What a flick from this key stands for. */
     private static String mark(KeyBox key, float dx, float dy) {
         if (Math.abs(dy) < key.bounds.height() / 2 || Math.abs(dy) < Math.abs(dx)) return "";
-        return key.kind == Kind.SHIFT && dy > 0 ? "!" : key.kind == Kind.ENTER && dy < 0 ? "." : "";
+        return key.kind == Kind.SHIFT && dy > 0 ? "!" : key.kind == Kind.SYMBOLS && dy < 0 ? "," : key.kind == Kind.ENTER && dy < 0 ? "." : "";
     }
 
     /** False if it still may be a tap. */

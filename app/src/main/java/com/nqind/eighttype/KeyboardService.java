@@ -40,7 +40,6 @@ public final class KeyboardService extends InputMethodService
     private static final int CONTEXT = 200, SHOWN = 6, SHOWN_WORDS = 15;
     private static final double RESTORABLE = 8;  // seconds
     private static final int NONE = -1;
-    private static final String MIDDLE = "fghcvb";  // from here down to the space bar is a comma
     private static final String PUNCTUATION = "?!'\"-:;@";  // on the period key
 
     private SwipeKeyboard incognito, keyboard;  // the latter is the former or that of Learned
@@ -815,15 +814,7 @@ public final class KeyboardService extends InputMethodService
                 if (!plain) strokes.down(pointer, x, y, time);
             } else if (action == KeyboardView.Action.MOVE) {
                 keyboard.move(pointer, x, y, time);
-                if (strokes.move(pointer, x, y, time) > width / 10 && !mayBeComma(pointer)) slide(pointer);
-            } else if (action == KeyboardView.Action.UP && !plain && strokes.move(pointer, x, y, time) > width / 10) {
-                if (isComma(pointer, x, y)) {
-                    typeComma(pointer);
-                } else {  // now it is clear that this was no comma
-                    slide(pointer);
-                    onLetters(action, pointer, x, y, time);
-                }
-                return;
+                if (strokes.move(pointer, x, y, time) > width / 10) slide(pointer);
             } else {
                 keyboard.cancel(pointer);
                 if (action == KeyboardView.Action.UP) strokes.up(pointer, x, y, time);
@@ -840,10 +831,6 @@ public final class KeyboardService extends InputMethodService
         }
         switch (action) {
             case DOWN:
-                for (int p : strokes.touching()) {
-                    float[] at = strokes.end(p);
-                    if (isComma(p, at[0], at[1])) typeComma(p);
-                }
                 if (!waiting.isEmpty()) endStrokes(time);
                 if (settings.autospace && keyboard.startsNewWord(x, y, time)) {
                     finishWord();
@@ -865,10 +852,6 @@ public final class KeyboardService extends InputMethodService
                 strokes.move(pointer, x, y, time);
                 break;
             case UP:
-                if (isComma(pointer, x, y)) {
-                    typeComma(pointer);
-                    return;
-                }
                 strokes.up(pointer, x, y, time);
                 if (pointer == quote && typed.length == 0 && Math.hypot(x - quoteX, y - quoteY) < width * 0.04f) {
                     keyboard.cancel(pointer);
@@ -894,25 +877,7 @@ public final class KeyboardService extends InputMethodService
         strokesDone();
     }
 
-    // Marks that are flicked, as in Nintype 2
-
-    /** A finger on its way from the middle of the keyboard straight down */
-    private boolean mayBeComma(int pointer) {
-        if (!settings.flicks || plain || numeric || !strokes.goesDown(pointer, width * 0.04f)) return false;
-        float[] start = strokes.start(pointer);
-        return MIDDLE.indexOf(keyAt(start[0], start[1])) >= 0;
-    }
-
-    private boolean isComma(int pointer, float x, float y) {
-        return mayBeComma(pointer) && keyAt(x, Math.min(y, keys.getHeight() - 1)) == ' ';  // or further down
-    }
-
-    /** That stroke is no part of a word. */
-    private void typeComma(int pointer) {
-        keyboard.cancel(pointer);
-        strokes.cancel(pointer);
-        onMark(",");
-    }
+    // Marks that are flicked in the corners
 
     @Override
     public boolean onMark(String mark) {
@@ -920,13 +885,6 @@ public final class KeyboardService extends InputMethodService
         waiting.add(() -> typeSymbol(mark));
         strokesDone();
         return true;
-    }
-
-    private char keyAt(float x, float y) {
-        for (int i = 0; i < letters.length; ++i) {
-            if (letters[i] != 0 && x >= bounds[4 * i] && y >= bounds[4 * i + 1] && x < bounds[4 * i + 2] && y < bounds[4 * i + 3]) return (char) letters[i];
-        }
-        return 0;
     }
 
     @Override
@@ -1072,8 +1030,11 @@ public final class KeyboardService extends InputMethodService
     }
 
     private void typePlain(float x, float y) {
-        char letter = keyAt(x, y);
-        if (letter > ' ') typePlain(letter);
+        for (int i = 0; i < letters.length; ++i) {
+            if (letters[i] <= ' ' || x < bounds[4 * i] || y < bounds[4 * i + 1] || x >= bounds[4 * i + 2] || y >= bounds[4 * i + 3]) continue;
+            typePlain((char) letters[i]);
+            return;
+        }
     }
 
     /** For the next word: the one before stays as it is. */
