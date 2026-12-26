@@ -869,12 +869,10 @@ impl<'a> Search<'a> {
                 times = 2;
             } else {
                 let k = if self.timeline.only_taps { 0.36 } else { 1.0 };
-                if point.has(flag::LAST) && !point.has(flag::FIRST) {
-                    mult = held + moved * (k * 0.85);
-                    times = (held + (moved + moved)) as i32;
-                }
-                if last.finger == point.finger {
-                    mult *= held + moved * (k * 0.65);
+                // Where a finger is lifted, nobody rests to show that there are two.
+                let lifted = point.has(flag::LAST) && !point.has(flag::FIRST);
+                if lifted || last.finger == point.finger {
+                    mult = held + moved * (k * if lifted { 1.0 } else { 0.65 });
                     times = (held + (moved + moved)) as i32;
                 }
                 if held > 0.01 {
@@ -1125,13 +1123,12 @@ impl<'a> Search<'a> {
         (found * 0.5 + 1.0) * tuning::MISSING_ACCENTS.at(missing as f32)
     }
 
-    /// A doubled last letter without resting on it; vowels are doubled less often there.
+    /// A doubled vowel at the end without resting on it; consonants are doubled there as often as not.
     fn repeat_at_end_multiplier(&self, p: &Path) -> f32 {
         let last = p.last(1);
-        let Some(point) = last.point.filter(|_| p.repeats_letter) else { return 1.0 };
-        let m = if matches!(last.letter, b'a' | b'e' | b'i' | b'o' | b'u') { 0.56 } else { 0.86 };
+        let Some(point) = last.point.filter(|_| p.repeats_letter && b"aeiou".contains(&last.letter)) else { return 1.0 };
         let held = self.timeline.stop_of(point).double_letter;
-        held + m * (1.0 - held)
+        held + 0.8 * (1.0 - held)
     }
 
     fn word_multiplier(&self, p: &Path, word: &Word) -> f32 {

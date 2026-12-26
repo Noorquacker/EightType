@@ -18,8 +18,13 @@ pub struct Keyboard {
     backspace: Option<BackspaceKey>,
     cursor: Option<CursorDrag>,
     chooser: Option<Chooser>,
+    /// What the engine knows of
     last_frame: f64,
+    last_shown: f64,
 }
+
+/// A finger rests if no touch came for so long. Moves arrive sooner, unless the phone is busy.
+const LATEST_TOUCH: f64 = 0.1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Touch {
@@ -41,6 +46,7 @@ impl Keyboard {
             cursor: None,
             chooser: None,
             last_frame: 0.0,
+            last_shown: 0.0,
         }
     }
 
@@ -50,6 +56,7 @@ impl Keyboard {
     }
 
     pub fn touch(&mut self, action: Touch, pointer: i32, pos: Vec2, time: f64) {
+        self.advance(time);
         let engine = &mut self.composer.engine;
         let pos = self.layout.from_screen(pos);
         match action {
@@ -65,16 +72,30 @@ impl Keyboard {
         }
     }
 
+    /// Tells the engine how much time went by, in even steps. The touches say when it was: they may come late, or many at once, and
+    /// by the clock on the wall the fingers would then seem to rest.
+    fn advance(&mut self, time: f64) {
+        const STEP: f64 = 1.0 / 60.0;
+        const LONGEST: f64 = 2.0;
+        self.last_frame = self.last_frame.max(time - LONGEST);
+        while self.composer.engine.is_touching() && self.last_frame + STEP <= time {
+            self.last_frame += STEP;
+            self.composer.engine.frame(self.last_frame, STEP);
+        }
+    }
+
     pub fn frame(&mut self, time: f64) {
         self.composer.update(time);
-        let elapsed = time - self.last_frame;
-        if self.composer.engine.is_touching() && elapsed > 0.0 {
-            self.composer.engine.frame(time, elapsed);
-            if let Some(c) = &mut self.chooser {
-                c.frame(elapsed);
-            }
-            self.last_frame = time;
+        self.advance(time - LATEST_TOUCH);
+        if let Some(c) = self.chooser.as_mut().filter(|_| self.composer.engine.is_touching()) {
+            c.frame(time - self.last_shown);
         }
+        self.last_shown = time;
+    }
+
+    /// See [`crate::engine::Engine::is_held`].
+    pub fn is_held(&self, pointer: i32, seconds: f64) -> bool {
+        self.composer.engine.is_held(pointer, seconds - LATEST_TOUCH)
     }
 
     pub fn starts_new_word(&self, pos: Vec2, time: f64) -> bool {

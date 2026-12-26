@@ -186,3 +186,14 @@ fn whatever_the_fingers_do() {
         assert!(engine.candidates(&words, 5).iter().all(|c| !c.text.is_empty()));
     }
 }
+
+#[test]
+fn nobody_rests_on_a_double_letter_at_the_end() {
+    let words = Dictionary::parse("all\t249\nask\t183\nam\t190\ntell\t190\ntrek\t157\ntel\t119\nbell\t180\nbel\t146\n");
+    let mut e = Engine::new(qwerty(540));
+    for (word, swiped) in [("all", "al"), ("tell", "tel"), ("bell", "bel")] {
+        perform(&mut e, &swipe(swiped, ONE_FINGER), 0.0);
+        assert_eq!(e.candidates(&words, 1)[0].text, word);
+        e.clear();
+    }
+}

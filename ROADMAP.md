@@ -20,8 +20,8 @@ The rest of this are AI-generated
 ## Daily use
 
 - [ ] Fix what the owner notices while using it every day
-- [ ] Words ending in ll with one finger (all, call, hell): worse than with Nintype's word list, 81 % against 87 % in simulation
-- [ ] When the phone stalls for 50 ms or more in the middle of a swipe, the finger seems to rest, and "and" may become "ABCs"
+- [x] Words ending in ll with one finger (all, tell, hell): 96 % instead of 77 % in simulation
+- [x] A busy phone no longer looks like a resting finger ("hello" became "Beryl", "and" became "ABCs")
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
       layouts with other letters (ñ)
 - [ ] The space bar's flash that shows when a pause ends the word: could follow the typing rhythm. Ask the owner what he meant by "averaged out"

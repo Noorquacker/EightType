@@ -135,7 +135,7 @@ methods! {
         Ok(())
     }
     "isTouching" "(J)Z" |_env, k| -> jboolean { Ok(k.composer.engine.is_touching().into()) }
-    "isHeld" "(JIF)Z" |_env, k, pointer: jint, seconds: jfloat| -> jboolean { Ok(k.composer.engine.is_held(pointer, seconds.into()).into()) }
+    "isHeld" "(JIF)Z" |_env, k, pointer: jint, seconds: jfloat| -> jboolean { Ok(k.is_held(pointer, seconds.into()).into()) }
     "startChoices" "(JIILjava/lang/String;)[Ljava/lang/String;" |env, k, pointer: jint, code: jint, symbols: JString<'l>| -> JObjectArray<'l> {
         let symbols = text(env, &symbols)?;
         strings(env, k.start_choices(pointer, letter(code), &symbols).iter().map(char::to_string))
