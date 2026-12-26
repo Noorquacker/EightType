@@ -4,7 +4,7 @@ import android.graphics.RectF;
 
 /** One key: what it does, what is on it, and where it is. */
 final class KeyBox {
-    enum Kind { TEXT, SHIFT, BACKSPACE, SYMBOLS, MORE, EMOJI, SPACE, ENTER }
+    enum Kind { TEXT, SHIFT, BACKSPACE, SYMBOLS, MORE, NUMBERS, EMOJI, SPACE, ENTER }
 
     final Kind kind;
     final String text;

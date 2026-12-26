@@ -271,6 +271,7 @@ final class KeyPainter {
             case SHIFT: return shift == Shift.LOCK ? R.drawable.caps : R.drawable.shift;
             case BACKSPACE: return R.drawable.backspace;
             case EMOJI: return R.drawable.emoji;
+            case NUMBERS: return R.drawable.numbers;
             case ENTER: return enterIcon;
             default: return 0;
         }

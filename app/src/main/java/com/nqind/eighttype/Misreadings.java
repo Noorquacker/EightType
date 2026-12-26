@@ -20,11 +20,12 @@ final class Misreadings {
     private static final long MOST = 5_000_000;  // bytes
 
     private static final class Word {
-        final String guesses, strokes;
+        final String guesses, strokes, keys;
         String text;
         double time;
 
-        Word(String text, String guesses, String strokes) {
+        Word(String text, String guesses, String strokes, String keys) {
+            this.keys = keys;
             this.text = text;
             this.guesses = guesses;
             this.strokes = strokes;
@@ -58,7 +59,7 @@ final class Misreadings {
     void add(Suggestion[] guesses, String text, Strokes strokes, double now) {
         if (guesses.length == 0 || strokes.count() == 0) return;
         String got = guesses[0].text;
-        Word word = new Word(got, list(guesses), strokes.toString());
+        Word word = new Word(got, list(guesses), strokes.toString(), keys);
         if (deleted != null && now - deleted.time < RETYPE && !deleted.text.equals(text)) write(deleted, "retyped", text);
         deleted = null;
         change(word, text);
@@ -102,7 +103,7 @@ final class Misreadings {
     /** The same for a word that was not done yet. */
     void delete(Suggestion[] guesses, Strokes strokes, double now) {
         if (guesses.length == 0 || strokes.count() == 0) return;
-        deleted = new Word(guesses[0].text, list(guesses), strokes.toString());
+        deleted = new Word(guesses[0].text, list(guesses), strokes.toString(), keys);
         deleted.time = now;
     }
 
@@ -116,10 +117,10 @@ final class Misreadings {
         if (file.length() > MOST) return;
         String line = String.format(Locale.ROOT, "word\t%s\t%s\t%s\t%s%s\n", how, word.text, meant, word.guesses, word.strokes);
         if (!file.exists()) written = "";
-        if (!written.equals(keys)) line = keys + "\n" + line;
+        if (!written.equals(word.keys)) line = word.keys + "\n" + line;
         try (FileOutputStream out = new FileOutputStream(file, true)) {
             out.write(line.getBytes("UTF-8"));
-            written = keys;
+            written = word.keys;
         } catch (IOException e) {
             Log.w("Misreadings", "cannot save a swipe", e);
         }

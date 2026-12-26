@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
+import com.nqind.eighttype.KeyboardView.Page;
 import com.nqind.eighttype.engine.SwipeKeyboard;
 import com.nqind.eighttype.engine.SwipeKeyboard.BackspaceStep;
 import com.nqind.eighttype.engine.SwipeKeyboard.Rating;
@@ -60,6 +61,7 @@ public final class KeyboardService extends InputMethodService
     private String lastWord = "";  // if the cursor is behind it, maybe with a space in between
     private String touchedBefore = "", touchedAfter = "";  // the parts of the word that the cursor was put on
     private boolean strokesChanged, plain, secret;
+    private boolean numeric;  // the field is for numbers
     // Pressed while a finger was still busy with the word before
     private boolean shiftWaiting;
     private final ArrayDeque<Runnable> waiting = new ArrayDeque<>();
@@ -208,7 +210,8 @@ public final class KeyboardService extends InputMethodService
         boolean newLine = action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
         CharSequence label = info.actionLabel != null ? info.actionLabel : getTextForImeAction(action);
         keys.setEnter(newLine ? R.drawable.enter : action == EditorInfo.IME_ACTION_SEARCH ? R.drawable.search : action == EditorInfo.IME_ACTION_SEND ? R.drawable.send : 0, label);
-        keys.showSymbols(!text && type != InputType.TYPE_NULL);
+        numeric = !text && type != InputType.TYPE_NULL;
+        keys.show(numeric ? Page.SYMBOLS : Page.LETTERS);
         showSpeed();
         startOver();
     }
@@ -834,7 +837,7 @@ public final class KeyboardService extends InputMethodService
             keyboard.move(pointer, x, y, time);
         } else {
             keyboard.cancel(pointer);
-            if (action == KeyboardView.Action.UP) waiting.add(() -> typeSymbol(text));
+            if (action == KeyboardView.Action.UP) waiting.add(text.equals(" ") ? this::space : () -> typeSymbol(text));
             strokesDone();
         }
     }
@@ -1040,18 +1043,23 @@ public final class KeyboardService extends InputMethodService
                 break;
             case SYMBOLS:
                 finishWord();
-                keys.showSymbols(!keys.showsSymbols());
+                keys.show(keys.page() == Page.LETTERS ? Page.SYMBOLS : Page.LETTERS);
                 break;
             case SPACE:
                 waiting.add(this::space);
                 strokesDone();
+                if (!numeric) keys.show(Page.LETTERS);
                 break;
             case ENTER:
                 waiting.add(this::enter);
                 strokesDone();
+                if (!numeric) keys.show(Page.LETTERS);
                 break;
             case MORE:
-                keys.showMore();
+                keys.show(keys.page() == Page.MORE ? Page.SYMBOLS : Page.MORE);
+                break;
+            case NUMBERS:
+                keys.show(Page.NUMBERS);
                 break;
             case EMOJI:
                 togglePanel(EmojiPanel.class);

@@ -37,11 +37,14 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
 
     private static final String[] LETTERS = {"qwertyuiop", "asdfghjkl'", "zxcvbnm"};
     private static final float APOSTROPHE = 33 / 54f;  // its width, of a letter's; the engine expects that much
-    private static final String[] SYMBOLS = {"1234567890", "@#$_&-+()/", "*\"':;!?"}, MORE = {"~`|•√π÷×¶∆", "£€¢¥^={}[]", "%\\<>©™✓"};
-    private static final String DIGITS = "1234567890";
+    private static final String DIGITS = "1234567890", MARKS = ".,?!'";
+    // As in Nintype
+    private static final String[] SYMBOLS = {DIGITS, "-/:;()$&@\""}, MORE = {"[]{}#%^*+=", "_\\|~<>£€¥•"}, NUMBERS = {"()123= ", "%/456-+", ".789", "*0#"};
     private static final double FLASH = 0.2;
     private static final float SLOWEST = 10;  // that is shown as a speed
     private static final float TICK = 20, SLIDE = 16;  // units; see KeyPainter. The last one is where a tap ends.
+
+    enum Page { LETTERS, SYMBOLS, MORE, NUMBERS }
 
     /** What a finger does belongs to the key it went down on. */
     private static final class Finger {
@@ -61,7 +64,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private final double clock = System.currentTimeMillis() / 1000.0 - System.nanoTime() / 1e9;
     private final SparseArray<Finger> fingers = new SparseArray<>();
     private List<KeyBox> keys = new ArrayList<>();
-    private boolean symbols, more;
+    private Page page = Page.LETTERS;
     private String enterLabel = "";
     private int enterIcon = R.drawable.enter;
     private Settings settings;
@@ -161,19 +164,14 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         invalidate();
     }
 
-    void showSymbols(boolean on) {
-        symbols = on;
-        more = false;
+    void show(Page page) {
+        if (this.page == page) return;
+        this.page = page;
         arrange();
     }
 
-    void showMore() {
-        more = !more;
-        arrange();
-    }
-
-    boolean showsSymbols() {
-        return symbols;
+    Page page() {
+        return page;
     }
 
     @Override
@@ -190,29 +188,34 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private void arrange() {
         if (getWidth() == 0) return;
         keys = new ArrayList<>();
-        float key = getWidth() / 10f, row = getHeight() / rows(), top = settings.numberRow ? row : 0;
-        String[] rows = more ? MORE : symbols ? SYMBOLS : LETTERS;
-        if (settings.numberRow) for (int i = 0; i < 10; ++i) add(Kind.TEXT, DIGITS.substring(i, i + 1), i * key, 0, key, row);
-        for (int r = 0; r < 3; ++r) {
-            float x = (getWidth() - rows[r].length() * key) / 2;
-            if (rows[r].endsWith("'")) x = getWidth() - (rows[r].length() - 1 + APOSTROPHE) * key;
-            for (int i = 0; i < rows[r].length(); ++i, x += key) {
-                KeyBox b = new KeyBox(Kind.TEXT, rows[r].substring(i, i + 1), !symbols, new RectF(x, top + r * row, Math.min(x + key, getWidth()), top + (r + 1) * row));
-                if (r == 0 && !symbols && settings.hints && !settings.numberRow) b.hint = DIGITS.substring(i, i + 1);
-                keys.add(b);
+        boolean digits = settings.numberRow && page == Page.LETTERS;  // the other pages have their own
+        float key = getWidth() / 10f, row = getHeight() / (digits ? 5f : 4f), top = digits ? row : 0;
+        if (digits) addRow(DIGITS, 0, 0, key, row);
+        if (page == Page.NUMBERS) {
+            arrangeNumbers(key, top, row);
+        } else {
+            float side = 1.5f * key, bottom = top + 3 * row;
+            if (page == Page.LETTERS) {
+                arrangeLetters(key, top, row);
+                add(Kind.SHIFT, "", 0, top + 2 * row, side, row);
+                add(Kind.SYMBOLS, "123", 0, bottom, side, row);
+                add(Kind.EMOJI, "", side, bottom, key, row);
+                add(Kind.TEXT, ",", side + key, bottom, key, row);
+                add(Kind.SPACE, "", side + 2 * key, bottom, 4 * key, row);
+                add(Kind.TEXT, ".", side + 6 * key, bottom, key, row);
+            } else {
+                String[] rows = page == Page.MORE ? MORE : SYMBOLS;
+                addRow(rows[0], 0, top, key, row);
+                addRow(rows[1], 0, top + row, key, row);
+                addRow(MARKS, side, top + 2 * row, 7 * key / MARKS.length(), row);
+                add(Kind.MORE, page == Page.MORE ? "123" : "#+=", 0, top + 2 * row, side, row);
+                add(Kind.SYMBOLS, "abc", 0, bottom, side, row);
+                add(Kind.NUMBERS, "", side, bottom, key, row);
+                add(Kind.SPACE, "", side + key, bottom, 6 * key, row);
             }
+            add(Kind.BACKSPACE, "", getWidth() - side, top + 2 * row, side, row);
+            add(Kind.ENTER, enterLabel, getWidth() - side, bottom, side, row);
         }
-        float side = (getWidth() - rows[2].length() * key) / 2;
-        if (symbols) add(Kind.MORE, more ? "?123" : "=\\<", 0, top + 2 * row, side, row);
-        else add(Kind.SHIFT, "", 0, top + 2 * row, side, row);
-        add(Kind.BACKSPACE, "", getWidth() - side, top + 2 * row, side, row);
-        top += 3 * row;
-        add(Kind.SYMBOLS, symbols ? "abc" : "123", 0, top, 1.5f * key, row);
-        add(Kind.EMOJI, "", 1.5f * key, top, key, row);
-        add(Kind.TEXT, ",", 2.5f * key, top, key, row);
-        add(Kind.SPACE, "", 3.5f * key, top, 4 * key, row);
-        add(Kind.TEXT, ".", 7.5f * key, top, key, row);
-        add(Kind.ENTER, enterLabel, 8.5f * key, top, 1.5f * key, row);
         float unit = Math.min(getWidth() / 540f, row / 92);  // the latter for wide screens, where rows are low
         if (painter == null || painter.unit != unit) {
             rainbow = colors.rainbow ? new Rainbow(unit) : null;
@@ -231,7 +234,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         for (int i = 0; i < letters.length; ++i) {
             KeyBox b = keys.get(i);
             // The layout of symbols is told as if they were letters, so that long presses find them. Digits above letters are not.
-            boolean typed = b.isLetter() || symbols && b.kind == Kind.TEXT && b.bounds.top >= (settings.numberRow ? row : 0) && b.bounds.bottom <= getHeight() - row / 2;
+            boolean typed = b.isLetter() || page != Page.LETTERS && b.kind == Kind.TEXT && b.bounds.bottom <= getHeight() - row / 2;
             letters[i] = typed ? b.text.charAt(0) : b.kind == Kind.SPACE ? ' ' : 0;
             bounds[4 * i] = b.bounds.left;
             bounds[4 * i + 1] = b.bounds.top;
@@ -239,6 +242,37 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             bounds[4 * i + 3] = b.bounds.bottom;
         }
         listener.onLayout(letters, bounds, getWidth());
+    }
+
+    private void arrangeLetters(float key, float top, float row) {
+        for (int r = 0; r < 3; ++r) {
+            float x = (getWidth() - LETTERS[r].length() * key) / 2;
+            if (LETTERS[r].endsWith("'")) x = getWidth() - (LETTERS[r].length() - 1 + APOSTROPHE) * key;
+            for (int i = 0; i < LETTERS[r].length(); ++i, x += key) {
+                KeyBox b = new KeyBox(Kind.TEXT, LETTERS[r].substring(i, i + 1), true, new RectF(x, top + r * row, Math.min(x + key, getWidth()), top + (r + 1) * row));
+                if (r == 0 && settings.hints && !settings.numberRow) b.hint = DIGITS.substring(i, i + 1);
+                keys.add(b);
+            }
+        }
+    }
+
+    private void arrangeNumbers(float key, float top, float row) {
+        for (int r = 0; r < 4; ++r) {
+            boolean narrow = r < 2;  // the keys on both sides
+            if (narrow) {
+                addRow(NUMBERS[r].substring(0, 2), 0, top + r * row, key, row);
+                addRow(NUMBERS[r].substring(5), 8 * key, top + r * row, key, row);
+            }
+            addRow(narrow ? NUMBERS[r].substring(2, 5) : NUMBERS[r], r == 2 ? 0 : 2 * key, top + r * row, 2 * key, row);
+        }
+        add(Kind.BACKSPACE, "", 8 * key, top + 2 * row, 2 * key, row);
+        add(Kind.SYMBOLS, "abc", 0, top + 3 * row, 2 * key, row);
+        add(Kind.ENTER, enterLabel, 8 * key, top + 3 * row, 2 * key, row);
+    }
+
+    /** One key for each character. */
+    private void addRow(String all, float x, float y, float width, float height) {
+        for (int i = 0; i < all.length(); ++i) add(Kind.TEXT, all.substring(i, i + 1), x + i * width, y, width, height);
     }
 
     private void add(Kind kind, String text, float x, float y, float width, float height) {
