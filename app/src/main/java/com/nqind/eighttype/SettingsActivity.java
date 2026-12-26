@@ -37,6 +37,7 @@ public final class SettingsActivity extends Activity {
         @Override
         public void onCreate(Bundle state) {
             super.onCreate(state);
+            new Settings(getActivity());  // brings those of an older version up to date
             getPreferenceManager().setSharedPreferencesName("settings");
             addPreferencesFromResource(R.xml.settings);
             findPreference("words").setIntent(new Intent(getActivity(), WordsActivity.class));

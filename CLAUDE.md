@@ -76,6 +76,8 @@ The debug build is a separate app (`com.nqind.eighttype.debug`), so it can live 
 - Native libraries are compressed in the APK because this version of the Gradle plugin does not align them for pages of 16 KB.
 - Up to 0.0.1 the engine was C++. On the owner's machine, `decomp/compare/` runs that one and the one in Rust side by side on random typing (`run.sh`),
   and `decomp/oracle/` compared the C++ one with the original, without differences. Deliberate changes since: endings after apostrophes (`Composer`).
+- Opening the settings stores every default. If one changes, `Settings.update()` has to change what is stored, or only new users get it. Test updates
+  with the last released APK whose settings were opened.
 
 ## Style
 

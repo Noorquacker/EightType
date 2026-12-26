@@ -29,6 +29,7 @@ final class Settings {
 
     Settings(Context context) {
         SharedPreferences s = preferences(context);
+        update(s);
         autospace = s.getBoolean(AUTOSPACE, true);
         peck = s.getBoolean(PECK, false);
         pause = s.getInt("pause", 250) / 1000f;
@@ -36,8 +37,6 @@ final class Settings {
         capitals = s.getString("capitals", "always");
         curlyQuotes = s.getBoolean("quotes", true);
         phrases = s.getBoolean("phrases", true);
-        // Before 0.0.4 there was only a switch for the slots.
-        if (s.contains("slots")) s.edit().putString("bar", s.getBoolean("slots", false) ? "slots" : "flow").remove("slots").apply();
         bar = s.getString("bar", "flow");
         compact = s.getBoolean(COMPACT, false);
         period = s.getBoolean("period", true);
@@ -63,6 +62,18 @@ final class Settings {
         vibration = s.getString("vibration", "system");
         sound = s.getBoolean("sound", false);
         clipboard = s.getBoolean("clipboard", true);
+    }
+
+    /** What older versions left. */
+    private static void update(SharedPreferences s) {
+        final int version = 5;  // the versionCode that changed something last
+        if (s.getInt("version", 0) >= version) return;
+        SharedPreferences.Editor edit = s.edit().putInt("version", version);
+        // Before 0.0.4 there was only a switch for the slots.
+        if (s.contains("slots")) edit.putString("bar", s.getBoolean("slots", false) ? "slots" : "flow").remove("slots");
+        // The settings screen stores all defaults when it is opened. This one was another one, and hardly anybody's choice.
+        if ("field".equals(s.getString("capitals", ""))) edit.putString("capitals", "always");
+        edit.apply();
     }
 
     /** In pixels. The keyboard leaves half of the screen free, also when that is wide. */
