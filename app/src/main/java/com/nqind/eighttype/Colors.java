@@ -8,8 +8,6 @@ final class Colors {
     final int background, key, special, text, hint, accent, choice;
     /** Of what is on the keys and in the bar */
     final int letters;
-    /** Of the upper edge of keys, or 0 */
-    final int edge;
     /** Of the keys in peck mode */
     final int outline;
     /** Like the one Nintype starts with: cloth, and keys that hardly stand out from it */
@@ -36,12 +34,11 @@ final class Colors {
         background = classic ? (dark ? 0xff332f2c : 0xffc0c5cd) : black ? 0xff000000 : dark ? 0xff202124 : 0xffe4e6ea;
         bottom = !classic ? background : dark ? 0xff211f1b : 0xffd3d5d9;
         // In the classic theme these are the top and the bottom of every key, and the background is seen through them.
-        key = !settings.borders ? (classic ? 0 : background) : classic ? (dark ? 0x10ffffff : 0x70ffffff) : rainbow ? background : black ? 0xff141414 : dark ? 0xff3c4043 : 0xffffffff;
+        key = !settings.borders ? (classic ? 0 : background) : classic ? (dark ? 0x10ffffff : 0x70ffffff) : rainbow ? 0xff070707 : black ? 0xff141414 : dark ? 0xff3c4043 : 0xffffffff;
         special = classic ? (!settings.borders ? 0 : dark ? 0x08ffffff : 0x40ffffff) : !settings.borders || black ? background : dark ? 0xff2d2f33 : 0xffcfd3da;
         text = classic && dark ? 0xfff6f5f2 : dark ? 0xffe8eaed : 0xff202124;
-        letters = rainbow ? 0xff6c6c6c : text;
-        edge = rainbow && settings.borders ? 0xff464646 : 0;
-        hint = letters & 0xffffff | 0x80000000;
+        letters = rainbow ? 0xffffffff : text;
+        hint = letters & 0xffffff | (rainbow ? 0x45000000 : 0x80000000);
         outline = text & 0xffffff | 0x70000000;
         choice = dark ? 0xff5f6368 : 0xffc9d7ee;
         accent = accent(context, settings.accent, dark);

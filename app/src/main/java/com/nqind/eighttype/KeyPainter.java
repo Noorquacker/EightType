@@ -35,7 +35,7 @@ final class KeyPainter {
     private List<KeyBox> keys;
     private int width, height;
     final float unit;
-    private final float gap, gapAbove;  // around the shape of a key
+    private final float gap;  // around the shape of a key
     private final float corner;
     /** The usual size of a key, which text is a part of */
     private float size;
@@ -58,9 +58,8 @@ final class KeyPainter {
         this.colors = colors;
         this.rainbow = rainbow;
         this.unit = unit;
-        gap = (colors.classic ? 3 : colors.rainbow ? 5.5f : 2.2f) * unit;
-        gapAbove = colors.rainbow ? 14 * unit : gap;
-        corner = (colors.classic ? 8 : colors.rainbow ? 10 : 6.5f) * unit;
+        gap = (colors.classic ? 3 : 2.2f) * unit;
+        corner = (colors.classic ? 8 : colors.rainbow ? 9 : 6.5f) * unit;
         label.setTextAlign(Paint.Align.CENTER);
         label.setTypeface(settings.typeface(context));
         line.setStyle(Paint.Style.STROKE);
@@ -98,12 +97,12 @@ final class KeyPainter {
             shapes = picture();
             Canvas canvas = new Canvas(shapes);
             for (KeyBox k : keys) {
-                int color = k.kind == KeyBox.Kind.TEXT || k.kind == KeyBox.Kind.SPACE ? colors.key : colors.special;
+                boolean lowest = colors.rainbow && k.bounds.bottom > height - 1;  // without shapes there
+                int color = !lowest && (k.kind == KeyBox.Kind.TEXT || k.kind == KeyBox.Kind.SPACE) ? colors.key : colors.special;
                 if (colors.classic) fill.setShader(new LinearGradient(0, k.bounds.top, 0, k.bounds.bottom, colors.key, colors.special, Shader.TileMode.CLAMP));
                 if (color != colors.background) drawShape(canvas, k.bounds, colors.classic && color != 0 ? 0xff000000 : color);
                 fill.setShader(null);
                 if (k.kind == KeyBox.Kind.SPACE && !settings.borders && !settings.speed) drawSpace(canvas, k.bounds);
-                if (colors.edge != 0) drawEdge(canvas, k.bounds);
                 if (pecking) drawOutline(canvas, k.bounds, colors.outline, 2);
             }
             shapesPaint = KeyMesh.paint(shapes);
@@ -198,21 +197,13 @@ final class KeyPainter {
 
     private void shape(RectF bounds, float smaller) {
         shape.set(bounds);
-        shape.inset(gap + smaller, gapAbove + smaller);
+        shape.inset(gap + smaller, gap + smaller);
     }
 
     void drawShape(Canvas canvas, RectF bounds, int color) {
         fill.setColor(color);
         shape(bounds, 0);
         canvas.drawRoundRect(shape, corner, corner, fill);
-    }
-
-    /** Only the upper one, which gets lost on the way down. */
-    private void drawEdge(Canvas canvas, RectF bounds) {
-        float top = bounds.top + gapAbove;
-        line.setShader(new LinearGradient(0, top + 2 * unit, 0, top + 1.2f * corner, colors.edge, colors.edge & 0xffffff, Shader.TileMode.CLAMP));
-        drawOutline(canvas, bounds, 0xffffffff, 2);
-        line.setShader(null);
     }
 
     /** @param wide in units */
@@ -262,7 +253,7 @@ final class KeyPainter {
 
     /** In the space bar: words per minute, and below that how long it has been. */
     void drawSpeed(Canvas canvas, RectF bounds, float wordsPerMinute, double seconds) {
-        int pale = colors.letters & 0xffffff | 0x70000000;
+        int pale = colors.letters & 0xffffff | 0x80000000;
         label.setTextSize(size * 0.56f);
         drawText(canvas, Math.round(wordsPerMinute) + " wpm", bounds.centerX(), bounds.centerY() - size * 0.06f, pale);
         label.setTextSize(size * 0.17f);
