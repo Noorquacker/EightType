@@ -87,6 +87,7 @@ public final class KeyboardService extends InputMethodService
 
     private final ArrayDeque<Deleted> deleted = new ArrayDeque<>();
     private final Speed speed = new Speed();
+    private final Pecks pecks = new Pecks();
     private double lifted;  // when the last stroke was done
 
     @Override
@@ -117,6 +118,10 @@ public final class KeyboardService extends InputMethodService
     /** Shows at once what is changed in the settings. */
     @Override
     public void onSharedPreferenceChanged(SharedPreferences all, String name) {
+        if (Settings.PECK.equals(name) && all.getBoolean(name, false) == pecking) {  // see slide()
+            readSettings();
+            return;
+        }
         finishWord();
         readSettings();
         if (keys == null) return;
@@ -189,9 +194,9 @@ public final class KeyboardService extends InputMethodService
         useKeyboard((info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0);
         endChoices();
         closePanel();
-        pecking = settings.peck;
+        setPecking(settings.peck);
         boolean wanted = (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)) != 0;
-        capitals = settings.capitals.equals("always") || settings.capitals.equals("field") && wanted;
+        capitals = settings.capitals.equals("always") && text || settings.capitals.equals("field") && wanted;
         keyboard.setWriting(capitals, settings.curlyQuotes);
         int action = info.imeOptions & EditorInfo.IME_MASK_ACTION;
         boolean newLine = action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
@@ -337,6 +342,7 @@ public final class KeyboardService extends InputMethodService
 
     private void choose(String text) {
         speed.finish(lettersOf(text));
+        pecks.next();
         String pecked = pecking && typed.length > 0 ? typed[0].text : "";
         offered = typed;
         typed = new Suggestion[0];
@@ -496,11 +502,6 @@ public final class KeyboardService extends InputMethodService
         ask(column.word);
         askedColumn = column;
         show();
-    }
-
-    @Override
-    public boolean onSwipeUp() {
-        return bar.flow != null && asked.isEmpty() && bar.flow.swipeUp();
     }
 
     // Typing speed
@@ -730,9 +731,17 @@ public final class KeyboardService extends InputMethodService
         if (!asked.isEmpty()) ask("");
         if (plain || pecking) {
             // The engine only gets to know where the finger is, for long presses, and never that it was lifted.
-            if (action == KeyboardView.Action.DOWN) keyboard.down(pointer, x, y, time);
-            else if (action == KeyboardView.Action.MOVE) keyboard.move(pointer, x, y, time);
-            else keyboard.cancel(pointer);
+            if (action == KeyboardView.Action.DOWN) {
+                keyboard.down(pointer, x, y, time);
+                if (!plain) pecks.down(pointer, x, y, time);
+            } else if (action == KeyboardView.Action.MOVE) {
+                keyboard.move(pointer, x, y, time);
+                if (pecks.move(pointer, x, y, time) > width / 10) slide(pointer);
+            } else {
+                keyboard.cancel(pointer);
+                if (action == KeyboardView.Action.UP) pecks.up(pointer, x, y, time);
+                else pecks.cancel(pointer);
+            }
             if (action == KeyboardView.Action.UP) typePlain(x, y);
             if (spaceWaiting && !keyboard.isTouching()) space();
             return;
@@ -817,6 +826,7 @@ public final class KeyboardService extends InputMethodService
         String above = own.equals(".") ? PUNCTUATION : column >= 0 && !settings.numberRow ? SwipeKeyboard.topRowSymbols(column) : "";
         String[] all = keyboard.startChoices(lastPointer, own.charAt(0), above);
         if (all.length < 2) return;  // nothing else than the key itself
+        pecks.cancel(lastPointer);
         choices = all;
         choosing = lastPointer;
         chosen = Arrays.asList(choices).indexOf(own);
@@ -862,6 +872,31 @@ public final class KeyboardService extends InputMethodService
         capitalNext = false;
         Settings.set(this, Settings.PECK, !pecking);  // and then onSharedPreferenceChanged()
         goOn();
+    }
+
+    private void setPecking(boolean on) {
+        pecking = on;
+        keys.setPecking(on);
+        pecks.clear();
+    }
+
+    /** Who slides over the keys wants slide mode, as in Nintype. What was pecked right before belongs to the same word. */
+    private void slide(int pointer) {
+        pecks.takeAway(keyboard);
+        if (typed.length > 0) {
+            boolean known = pecks.count() == typed[0].text.length();  // otherwise there were long presses
+            if (known) pecks.tell(keyboard, true);
+            if (!known || settings.autospace && pecks.startsNewWord(keyboard, pointer)) {
+                keyboard.clear();
+                finishWord();
+            }
+        }
+        pecks.tell(keyboard, false);
+        setPecking(false);
+        capitalNext = false;
+        quote = NONE;
+        Settings.set(this, Settings.PECK, false);
+        show();
     }
 
     private void peck(char letter) {
@@ -1018,6 +1053,7 @@ public final class KeyboardService extends InputMethodService
                 restore();
             } else if (pecking && typed.length > 0) {
                 String word = typed[0].text;
+                pecks.undo();
                 showPecked(word.substring(0, word.length() - 1));
             } else if (keyboard.undo()) {
                 update();

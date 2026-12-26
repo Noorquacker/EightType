@@ -33,7 +33,7 @@ final class Settings {
         peck = s.getBoolean(PECK, false);
         pause = s.getInt("pause", 250) / 1000f;
         hold = s.getInt("hold", 340) / 1000f;
-        capitals = s.getString("capitals", "field");
+        capitals = s.getString("capitals", "always");
         curlyQuotes = s.getBoolean("quotes", true);
         phrases = s.getBoolean("phrases", true);
         // Before 0.0.4 there was only a switch for the slots.

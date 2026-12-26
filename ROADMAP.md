@@ -2,18 +2,32 @@
 
 The goal: somebody who loved Nintype can switch without missing it. In order of what is planned; the owner's feedback goes first.
 
-## Now: daily use (0.1)
+## Custom owner-injected tasks that I believe are more important first
+
+- [x] When in peck mode, all keys should get a border around them. NinType allowed customization of this by having different colored border
+      outlines for the keys when in peck or swipe mode, we will leave customization for later and simply draw a white rounded border around
+      all the keys. Feel free to test in emulator to see how it looked originally
+- [x] On the topic of peck mode: swiping in peck mode should automatically disable peck mode and return to slide mode. It seems nintype calls
+      the regular mode "slide mode", we should copy the same name to avoid confusion
+- [x] Sentences and paragraphs should start capitalized by default. Keyboard right now starts all lowercased. This should be a setting
+- [x] Space bar swiping up/down looks like it's acting as a word chooser. This is not a Nintype feature? Remove this unless there seems
+      to be a clear reason why it was added
+
+Uhm, that might be it for now. After this comes stuff that makes it feel a lot more like nintype.
+
+The rest of this are AI-generated
+
+## Daily use
 
 - [ ] Fix what the owner notices while using it every day
 - [ ] Words ending in ll with one finger (all, call, hell): worse than with Nintype's word list, 81 % against 87 % in simulation
 - [ ] When the phone stalls for 50 ms or more in the middle of a swipe, the finger seems to rest, and "and" may become "ABCs"
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
       layouts with other letters (ñ)
-- [x] Choose suggestions by sliding on the space bar
 - [ ] The space bar's flash that shows when a pause ends the word: could follow the typing rhythm. Ask the owner what he meant by "averaged out"
 - [ ] A current Gradle plugin (8.5.1 or later aligns libraries for 16 KB pages by itself), target the current Android
 
-## Next: the look and feel of Nintype (0.2)
+## The look and feel of Nintype
 
 Everything can be switched off, and its strength set, as in Nintype. Two eased fingers drive most of it: position, direction and
 how much each is active.
@@ -30,7 +44,7 @@ how much each is active.
 - [ ] Rainbow, shine, wind behind the curve when typing fast; sounds that follow the finger
 - [ ] Jiggle for the curve and the rings as well
 
-## Then: make it yours (0.3)
+## Customization
 
 - [ ] Theme editor: every color, row stripes, gradients, corners, gaps, bevel, fonts, separate for light and dark
 - [ ] Share themes as files or text
@@ -46,7 +60,7 @@ how much each is active.
 - [x] Typing speed in the space bar
 - [ ] Results of calculations in the bar, in place of the words around
 - [ ] Statistics, on the phone only
-- [ ] F-Droid
+- [ ] F-Droid/Obtanium/Accrescent/some distribution channel
 
 ## Done
 

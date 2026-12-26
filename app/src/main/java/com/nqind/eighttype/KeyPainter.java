@@ -39,6 +39,7 @@ final class KeyPainter {
     private float size;
     private int enterIcon;
     private Shift shift = Shift.NONE;
+    private boolean pecking;
 
     private KeyMesh mesh;
     private Bitmap shapes;
@@ -78,6 +79,12 @@ final class KeyPainter {
         this.shift = shift;
     }
 
+    /** In peck mode every key has an outline. */
+    void setPecking(boolean pecking) {
+        if (this.pecking != pecking) shapes = null;
+        this.pecking = pecking;
+    }
+
     private Bitmap picture() {
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
     }
@@ -92,6 +99,7 @@ final class KeyPainter {
                 if (color != colors.background) drawShape(canvas, k.bounds, colors.classic && color != 0 ? 0xff000000 : color);
                 fill.setShader(null);
                 if (k.kind == KeyBox.Kind.SPACE && !settings.borders && !settings.speed) drawSpace(canvas, k.bounds);
+                if (pecking) drawOutline(canvas, k.bounds);
             }
             shapesPaint = KeyMesh.paint(shapes);
         }
@@ -163,6 +171,13 @@ final class KeyPainter {
     void drawShape(Canvas canvas, RectF bounds, int color) {
         fill.setColor(color);
         canvas.drawRoundRect(bounds.left + gap, bounds.top + gap, bounds.right - gap, bounds.bottom - gap, corner, corner, fill);
+    }
+
+    private void drawOutline(Canvas canvas, RectF bounds) {
+        float in = gap + unit;
+        line.setColor(colors.outline);
+        line.setStrokeWidth(2 * unit);
+        canvas.drawRoundRect(bounds.left + in, bounds.top + in, bounds.right - in, bounds.bottom - in, corner, corner, line);
     }
 
     private void drawSpace(Canvas canvas, RectF bounds) {

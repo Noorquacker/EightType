@@ -27,10 +27,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
 
         void onBackspace(Action action, float x, float y, float keyWidth);
 
-        /** A finger slides up from the space bar. False if that is for nothing, so that it moves the cursor. */
-        boolean onSwipeUp();
-
-        /** The space bar is dragged elsewhere. */
+        /** The space bar is dragged. */
         void onCursor(Action action, float x, float y, float keyWidth, float keyHeight);
 
         void onKey(Kind key, String text, double time);
@@ -51,7 +48,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         final KeyBox key;
         final float startX, startY;
         float x, y, untilTick;
-        boolean dragged, swiped;
+        boolean dragged;
 
         Finger(KeyBox key, float x, float y) {
             this.key = key;
@@ -71,6 +68,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private Colors colors;
     private Feedback feedback;
     private Shift shift = Shift.NONE;
+    private boolean pecking;
     private double lastFrame;
     private boolean running, resting;  // whether frames come, and whether they are only needed for what still moves
     private String[] choices;  // of a long press
@@ -108,6 +106,13 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         if (this.shift == shift) return;
         this.shift = shift;
         if (painter != null) painter.setShift(shift);
+        invalidate();
+    }
+
+    /** Or in slide mode */
+    void setPecking(boolean pecking) {
+        this.pecking = pecking;
+        if (painter != null) painter.setPecking(pecking);
         invalidate();
     }
 
@@ -211,6 +216,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         if (painter == null || painter.unit != unit) {
             painter = new KeyPainter(getContext(), settings, colors, unit);
             painter.setShift(shift);
+            painter.setPecking(pecking);
             traces = new FingerPainter(settings, colors, painter);
             curve = new WordCurve(settings, colors, painter.unit);
         }
@@ -307,14 +313,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             listener.onSymbol(action, pointer, b.text, x, y, time);
         } else if (b.kind == Kind.BACKSPACE) {
             listener.onBackspace(action, x, y, getWidth() / 10f);
-        } else if (finger.swiped) {
-            return;  // that was all
         } else if (b.kind == Kind.SPACE && (finger.dragged || (action == Action.MOVE && Math.hypot(x - finger.startX, y - finger.startY) > SLIDE * painter.unit))) {
-            // Up is for other words, everything else moves the cursor.
-            if (!finger.dragged && finger.startY - y > 2 * Math.abs(x - finger.startX) && listener.onSwipeUp()) {
-                finger.swiped = true;
-                return;
-            }
             listener.onCursor(finger.dragged ? action : Action.DOWN, x, y, getWidth() / 10f, getHeight() / rows());
             finger.dragged = true;
         } else if (action == Action.UP) {

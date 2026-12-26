@@ -357,19 +357,12 @@ final class FlowBar extends View {
 
     // Touches
 
-    /** The word that is open or was typed last trades places with the one above it. False if there is none. */
-    boolean swipeUp() {
-        Column c = open != null ? open : done.isEmpty() ? null : done.get(done.size() - 1);
-        return c != null && swipe(c, true);
-    }
-
-    private boolean swipe(Column c, boolean up) {
+    private void swipe(Column c, boolean up) {
         String word = up ? c.above : c.below;
         release();
-        if (word.isEmpty()) return false;
+        if (word.isEmpty()) return;
         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         take(c, word);
-        return true;
     }
 
     private void take(Column c, String word) {

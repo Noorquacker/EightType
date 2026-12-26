@@ -6,6 +6,8 @@ import android.os.Build;
 
 final class Colors {
     final int background, key, special, text, hint, accent, choice;
+    /** Of the keys in peck mode */
+    final int outline;
     /** Like the one Nintype starts with: cloth, and keys that hardly stand out from it */
     final boolean classic, dark;
     /** Of the background; it only changes from top to bottom in the classic theme. */
@@ -31,6 +33,7 @@ final class Colors {
         special = classic ? (!settings.borders ? 0 : dark ? 0x08ffffff : 0x40ffffff) : !settings.borders || black ? background : dark ? 0xff2d2f33 : 0xffcfd3da;
         text = classic && dark ? 0xfff6f5f2 : dark ? 0xffe8eaed : 0xff202124;
         hint = text & 0xffffff | 0x80000000;
+        outline = text & 0xffffff | 0x70000000;
         choice = dark ? 0xff5f6368 : 0xffc9d7ee;
         accent = accent(context, settings.accent, dark);
         touch = classic ? text : accent;
