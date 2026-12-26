@@ -40,6 +40,7 @@ public final class KeyboardService extends InputMethodService
     private static final int CONTEXT = 200, SHOWN = 6, SHOWN_WORDS = 15;
     private static final double RESTORABLE = 8;  // seconds
     private static final int NONE = -1;
+    private static final String COMMA = "cv", PERIOD = "bnm";  // flicked down from these letters
     private static final String PUNCTUATION = "?!'\"-:;@";  // on the period key
 
     private SwipeKeyboard incognito, keyboard;  // the latter is the former or that of Learned
@@ -66,6 +67,8 @@ public final class KeyboardService extends InputMethodService
     private String touchedBefore = "", touchedAfter = "";  // the parts of the word that the cursor was put on
     private boolean strokesChanged, plain, secret;
     private boolean numeric;  // the field is for numbers
+    // For web and mail addresses, where browsers also search: letters are pecked until the user swipes or switches that off.
+    private boolean address, peckAddress;
     // Pressed while a finger was still busy with the word before
     private boolean shiftWaiting;
     private final ArrayDeque<Runnable> waiting = new ArrayDeque<>();
@@ -199,6 +202,7 @@ public final class KeyboardService extends InputMethodService
     @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
+        if (!restarting) peckAddress = true;
         start(info);
     }
 
@@ -208,15 +212,16 @@ public final class KeyboardService extends InputMethodService
         boolean text = type == InputType.TYPE_CLASS_TEXT;
         // Nothing here is made of words.
         plain = text && (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_URI
+                || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD);
+        address = text && (variation == InputType.TYPE_TEXT_VARIATION_URI
                 || variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS);
         useKeyboard((info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0);
         endChoices();
         closePanel();
-        setPecking(settings.peck);
+        setPecking(address ? peckAddress : settings.peck);
         boolean wanted = (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)) != 0;
-        capitals = settings.capitals.equals("always") && text || settings.capitals.equals("field") && wanted;
-        keyboard.setWriting(capitals, settings.curlyQuotes);
+        capitals = !address && (settings.capitals.equals("always") && text || settings.capitals.equals("field") && wanted);
+        keyboard.setWriting(capitals, curlyQuotes());
         int action = info.imeOptions & EditorInfo.IME_MASK_ACTION;
         boolean newLine = action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
         CharSequence label = info.actionLabel != null ? info.actionLabel : getTextForImeAction(action);
@@ -227,6 +232,10 @@ public final class KeyboardService extends InputMethodService
         startOver();
     }
 
+    private boolean curlyQuotes() {
+        return settings.curlyQuotes && !address;
+    }
+
     /** What is typed in secret must not be remembered, so it goes to a keyboard of its own. */
     private void useKeyboard(boolean privately) {
         secret |= privately;
@@ -234,7 +243,7 @@ public final class KeyboardService extends InputMethodService
         keyboard = secret ? incognito : Learned.keyboard(this);
         if (letters != null) keyboard.setLayout(letters, bounds, width);
         keyboard.setPauses(settings.autospace, settings.pause);
-        keyboard.setWriting(capitals, settings.curlyQuotes);
+        keyboard.setWriting(capitals, curlyQuotes());
     }
 
     @Override
@@ -378,7 +387,7 @@ public final class KeyboardService extends InputMethodService
         touchedBefore = touchedAfter = "";
         boolean ending = afterApostrophe();
         apply(keyboard.insertWord(before, text));  // takes the place of the composing text
-        if (ending) {  // nothing to learn from
+        if (ending || address && !pecked.isEmpty()) {  // nothing to learn from
             keyboard.clear();
             keyboard.setTextBefore(before, now);
         } else if (!pecked.isEmpty()) {
@@ -430,7 +439,7 @@ public final class KeyboardService extends InputMethodService
         if (keys == null) return;
         showShift();
         keys.showWord(typed.length > 0 && !pecking ? typed[0].text : "");
-        bar.setOn(peckButton, pecking);
+        bar.setOn(peckButton, pecking || plain);
         bar.clear();
         bar.setFlowing(asked.isEmpty() || plain);
         if (flow != null && (asked.isEmpty() || plain)) showFlow();
@@ -674,7 +683,7 @@ public final class KeyboardService extends InputMethodService
     private TilePanel tiles() {
         TilePanel tiles = new TilePanel(this, colors);
         tiles.add(R.drawable.autospace, R.string.autospace, settings.autospace, () -> Settings.set(this, Settings.AUTOSPACE, !settings.autospace));
-        tiles.add(R.drawable.peck, R.string.peck_button, pecking, () -> {
+        tiles.add(R.drawable.peck, R.string.peck_button, pecking || plain, () -> {
             closePanel();
             switchPecking();
         });
@@ -790,7 +799,7 @@ public final class KeyboardService extends InputMethodService
     }
 
     @Override
-    public void onSpaceHeld() {
+    public void onMenu() {
         togglePanel(TilePanel.class);
     }
 
@@ -814,7 +823,14 @@ public final class KeyboardService extends InputMethodService
                 if (!plain) strokes.down(pointer, x, y, time);
             } else if (action == KeyboardView.Action.MOVE) {
                 keyboard.move(pointer, x, y, time);
-                if (strokes.move(pointer, x, y, time) > width / 10) slide(pointer);
+                if (strokes.move(pointer, x, y, time) > width / 10 && markBelow(pointer).isEmpty()) slide(pointer);
+            } else if (action == KeyboardView.Action.UP && isFlickedDown(pointer)) {
+                typeMarkBelow(pointer);
+                return;
+            } else if (action == KeyboardView.Action.UP && strokes.move(pointer, x, y, time) > width / 10) {  // so it was no flick
+                slide(pointer);
+                onLetters(action, pointer, x, y, time);
+                return;
             } else {
                 keyboard.cancel(pointer);
                 if (action == KeyboardView.Action.UP) strokes.up(pointer, x, y, time);
@@ -831,6 +847,7 @@ public final class KeyboardService extends InputMethodService
         }
         switch (action) {
             case DOWN:
+                for (int p : strokes.touching()) if (isFlickedDown(p)) typeMarkBelow(p);
                 if (!waiting.isEmpty()) endStrokes(time);
                 if (settings.autospace && keyboard.startsNewWord(x, y, time)) {
                     finishWord();
@@ -852,6 +869,10 @@ public final class KeyboardService extends InputMethodService
                 strokes.move(pointer, x, y, time);
                 break;
             case UP:
+                if (isFlickedDown(pointer)) {
+                    typeMarkBelow(pointer);
+                    return;
+                }
                 strokes.up(pointer, x, y, time);
                 if (pointer == quote && typed.length == 0 && Math.hypot(x - quoteX, y - quoteY) < width * 0.04f) {
                     keyboard.cancel(pointer);
@@ -877,7 +898,40 @@ public final class KeyboardService extends InputMethodService
         strokesDone();
     }
 
-    // Marks that are flicked in the corners
+    // Marks that are flicked, as in Nintype 2
+
+    /** What the finger stands for if it goes on straight down, or "". */
+    private String markBelow(int pointer) {
+        if (!settings.flicks || plain || numeric || !strokes.goesDown(pointer, width * 0.04f)) return "";
+        float[] start = strokes.start(pointer);
+        int key = keyAt(start[0], start[1]);
+        return key < 0 ? "" : COMMA.indexOf(letters[key]) >= 0 ? "," : PERIOD.indexOf(letters[key]) >= 0 ? "." : "";
+    }
+
+    /** It is on the row below, and did not just roll there. */
+    private boolean isFlickedDown(int pointer) {
+        if (markBelow(pointer).isEmpty()) return false;
+        float[] start = strokes.start(pointer), end = strokes.end(pointer);
+        int key = keyAt(start[0], start[1]);
+        float top = bounds[4 * key + 1], bottom = bounds[4 * key + 3];
+        return end[1] > bottom && end[1] - start[1] > (bottom - top) / 2;
+    }
+
+    /** That stroke is no part of a word. */
+    private void typeMarkBelow(int pointer) {
+        String mark = markBelow(pointer);
+        keyboard.cancel(pointer);
+        strokes.cancel(pointer);
+        onMark(mark);
+    }
+
+    /** -1 for none */
+    private int keyAt(float x, float y) {
+        for (int i = 0; i < letters.length; ++i) {
+            if (letters[i] > ' ' && x >= bounds[4 * i] && y >= bounds[4 * i + 1] && x < bounds[4 * i + 2] && y < bounds[4 * i + 3]) return i;
+        }
+        return -1;
+    }
 
     @Override
     public boolean onMark(String mark) {
@@ -985,14 +1039,27 @@ public final class KeyboardService extends InputMethodService
     // Pecking. The word is composed like any other, but the engine does not hear of it before it is done.
 
     private void switchPecking() {
+        if (plain) {  // say why not, until the next key
+            bar.clear();
+            bar.setFlowing(false);
+            bar.add(getString(R.string.peck_password), false, this::show, null);
+            return;
+        }
         capitalNext = false;
+        if (address) {  // only here
+            finishWord();
+            setPecking(peckAddress = !pecking);
+            if (!pecking) goOn();
+            show();
+            return;
+        }
         Settings.set(this, Settings.PECK, !pecking);  // and then onSharedPreferenceChanged()
         goOn();
     }
 
     private void setPecking(boolean on) {
         pecking = on;
-        keys.setPecking(on);
+        keys.setPecking(on || plain);
         strokes.clear();
     }
 
@@ -1012,7 +1079,8 @@ public final class KeyboardService extends InputMethodService
         keys.setPecking(false);
         capitalNext = false;
         quote = NONE;
-        Settings.set(this, Settings.PECK, false);
+        if (address) peckAddress = false;
+        else Settings.set(this, Settings.PECK, false);
         show();
     }
 
@@ -1020,7 +1088,7 @@ public final class KeyboardService extends InputMethodService
         String word = typed.length > 0 ? typed[0].text : "";
         boolean capital = capitalNext || keyboard.shift() == Shift.LOCK || word.isEmpty() && keyboard.shift() == Shift.NEXT;
         capitalNext = false;
-        showPecked(word + (letter == '\'' && settings.curlyQuotes ? '\u2019' : capital ? Character.toUpperCase(letter) : letter));
+        showPecked(word + (letter == '\'' && curlyQuotes() ? '\u2019' : capital ? Character.toUpperCase(letter) : letter));
     }
 
     private void showPecked(String word) {
@@ -1030,11 +1098,8 @@ public final class KeyboardService extends InputMethodService
     }
 
     private void typePlain(float x, float y) {
-        for (int i = 0; i < letters.length; ++i) {
-            if (letters[i] <= ' ' || x < bounds[4 * i] || y < bounds[4 * i + 1] || x >= bounds[4 * i + 2] || y >= bounds[4 * i + 3]) continue;
-            typePlain((char) letters[i]);
-            return;
-        }
+        int key = keyAt(x, y);
+        if (key >= 0) typePlain((char) letters[key]);
     }
 
     /** For the next word: the one before stays as it is. */
@@ -1051,6 +1116,10 @@ public final class KeyboardService extends InputMethodService
             return;
         }
         finishWord();
+        if (address) {
+            typeExactly(" ");
+            return;
+        }
         apply(keyboard.insertSpace(before, now));
         if (before.endsWith(". ")) endSentence('.');
     }
@@ -1076,6 +1145,10 @@ public final class KeyboardService extends InputMethodService
         speed.type(1, now);
         speed.finish(1);
         showSpeed();
+        if (address) {
+            typeExactly(text);
+            return;
+        }
         apply(keyboard.insertCharacter(before, text));
         if (".?!".contains(text)) {
             endSentence(text.charAt(0));
@@ -1083,6 +1156,14 @@ public final class KeyboardService extends InputMethodService
             lastWord = "";
             show();
         }
+    }
+
+    /** In an address, where a space or another kind of quote would be wrong. */
+    private void typeExactly(String text) {
+        apply(new SwipeKeyboard.Edit(0, text));
+        keyboard.resetSpacing();
+        lastWord = "";
+        show();
     }
 
     private void endSentence(char mark) {
@@ -1168,8 +1249,9 @@ public final class KeyboardService extends InputMethodService
                 run(keyboard.backspaceMove(x, y));
                 break;
             case UP:
-                // Down is a question mark, as long as it did not do anything else.
-                if (settings.flicks && !erased && y - backspaceY > keys.getHeight() / 8f && y - backspaceY > Math.abs(x - backspaceX) && onMark("?")) {
+                // Up and down are marks, as long as it did not do anything else.
+                float way = Math.abs(y - backspaceY);
+                if (settings.flicks && !erased && way > keys.getHeight() / 8f && way > Math.abs(x - backspaceX) && onMark(y < backspaceY ? "?" : "!")) {
                     keyboard.backspaceCancel();
                     return;
                 }

@@ -60,7 +60,8 @@ The debug build is a separate app (`com.nqind.eighttype.debug`), so it can live 
 
 - **The pause decides a lot.** Default 250 ms; the owner uses 90. Test with both. With 250, taps 180 ms apart are one word.
 - `onUpdateSelection` comes late, and for fields in the same process at once, even before `commitText` returns.
-- Passwords, addresses and URLs are typed letter by letter and never reach the engine. Private mode has an engine of its own; close it only after
+- Passwords are typed letter by letter and never reach the engine. Fields for addresses begin in peck mode, but browsers also search there, so
+  swiping works; no capitals or spaces by themselves, and what is pecked there is not learned. Private mode has an engine of its own; close it only after
   `super.onDestroy()`, which still calls `onFinishInputView()`.
 - Drawing is plain Canvas. Lengths of effects are in units of 1/540 of the width, as in Nintype (`KeyPainter.unit`). Bending needs Android 10
   (`Canvas.drawVertices`); before that, keys stay still. Frames only come while a word is open or something moves.

@@ -36,8 +36,8 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         /** Shift was flicked down, or 123 or enter up, for this mark. False if that means nothing in this field. */
         boolean onMark(String mark);
 
-        /** The space bar is held, if the words are there. */
-        void onSpaceHeld();
+        /** Enter is held or flicked down, or the space bar is held while the words are there. */
+        void onMenu();
 
         void onKey(Kind key, String text, double time);
 
@@ -50,7 +50,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     // As in Nintype
     private static final String[] SYMBOLS = {DIGITS, "-/:;()$&@\""}, MORE = {"[]{}#%^*+=", "_\\|~<>£€¥•"}, NUMBERS = {"()123= ", "%/456-+", ".789", "*0#"};
     private static final double FLASH = 0.2;
-    private static final float HOLD_SPACE = 1.5f;  // times longer than letters: thumbs may rest there
+    private static final float HOLD_MENU = 1.5f;  // times longer than letters: thumbs may rest there
     private static final float SLOWEST = 10;  // that is shown as a speed
     private static final float TICK = 20, SLIDE = 16, FLICK = 12;  // units; see KeyPainter. The last ones are where a tap ends, and when it is lifted.
 
@@ -389,7 +389,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private boolean flicked(Finger f) {
         float dx = f.x - f.startX, dy = f.y - f.startY;
         boolean erases = f.key.kind == Kind.BACKSPACE;
-        return settings.flicks && (erases ? dy > f.key.bounds.height() / 2 && dy > Math.abs(dx) : !mark(f.key, dx, dy).isEmpty());
+        return settings.flicks && (erases ? Math.abs(dy) > f.key.bounds.height() / 2 && Math.abs(dy) > Math.abs(dx) : !mark(f.key, dx, dy).isEmpty());
     }
 
     private static boolean inOrder(KeyBox key) {
@@ -405,9 +405,16 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             listener.onSymbol(action, pointer, b.text, x, y, time);
         } else if (b.kind == Kind.BACKSPACE) {
             listener.onBackspace(action, x, y, getWidth() / 10f);
-        } else if (b.kind == Kind.SPACE && (finger.done || dragSpace(finger, action, x, y))) {
+        } else if (finger.done || b.kind == Kind.SPACE && dragSpace(finger, action, x, y)) {
             return;
+        } else if (b.kind == Kind.ENTER && action == Action.DOWN) {
+            waitForMenu(finger);
         } else if (action == Action.UP) {
+            float down = y - finger.startY;
+            if (settings.flicks && b.kind == Kind.ENTER && down > b.bounds.height() * 0.3f && down > Math.abs(x - finger.startX)) {  // there is not much room
+                listener.onMenu();
+                return;
+            }
             String mark = settings.flicks ? mark(b, x - finger.startX, y - finger.startY) : "";
             if (mark.isEmpty() || !listener.onMark(mark)) listener.onKey(b.kind, b.text, time);
         }
@@ -416,14 +423,14 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     /** What a flick from this key stands for. */
     private static String mark(KeyBox key, float dx, float dy) {
         if (Math.abs(dy) < key.bounds.height() / 2 || Math.abs(dy) < Math.abs(dx)) return "";
-        return key.kind == Kind.SHIFT && dy > 0 ? "!" : key.kind == Kind.SYMBOLS && dy < 0 ? "," : key.kind == Kind.ENTER && dy < 0 ? "." : "";
+        return key.kind == Kind.SHIFT && dy > 0 ? "!" : key.kind == Kind.SYMBOLS && dy < 0 ? "," : key.kind == Kind.ENTER && dy < 0 ? "?" : "";
     }
 
     /** False if it still may be a tap. */
     private boolean dragSpace(Finger finger, Action action, float x, float y) {
         float dx = x - finger.startX, dy = y - finger.startY, across = Math.abs(dx) / painter.unit, along = Math.abs(dy) / painter.unit;
         if (!finger.dragged) {
-            if (settings.compact && action == Action.DOWN) postDelayed(() -> holdSpace(finger), Math.round(settings.hold * HOLD_SPACE * 1000));
+            if (settings.compact && action == Action.DOWN) waitForMenu(finger);
             if (settings.compact && along > across && along > (action == Action.UP ? FLICK : SLIDE) && listener.onFlick(finger.startX, dy < 0)) {
                 finger.dragged = finger.done = true;
                 return true;
@@ -435,11 +442,14 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         return true;
     }
 
-    private void holdSpace(Finger finger) {
-        if (finger.dragged || fingers.size() != 1 || fingers.valueAt(0) != finger) return;
-        finger.dragged = finger.done = true;
-        feedback.hold(this);
-        listener.onSpaceHeld();
+    private void waitForMenu(Finger finger) {
+        postDelayed(() -> {
+            boolean alone = fingers.size() == 1 && fingers.valueAt(0) == finger;
+            if (!alone || finger.dragged || Math.hypot(finger.x - finger.startX, finger.y - finger.startY) > SLIDE * painter.unit) return;
+            finger.dragged = finger.done = true;
+            feedback.hold(this);
+            listener.onMenu();
+        }, Math.round(settings.hold * HOLD_MENU * 1000));
     }
 
     private void leaveTraces(Finger finger, Action action, int pointer, float x, float y, double time) {

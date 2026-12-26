@@ -27,8 +27,9 @@ The rest of this are AI-generated
 - [x] Big words with two thumbs: one may wait on its key, or be there early, while the other goes on. Lost long words: 1 % instead of 5 %
       in simulation, 5 % instead of 22 % with early thumbs
 - [x] Swipes that were corrected can be saved and exported, to be replayed here (`cargo run --release --example replay`)
-- [x] Flicks for punctuation, after Nintype 2 but the same on both sides (off by default): 123 and enter up for , and . and shift and backspace
-      down for ! and ?
+- [x] Flicks for punctuation as in Nintype 2 (off by default), as somebody with an iPhone reported them: B, N, M down for a period, C, V down for
+      a comma, backspace and enter up for ?, backspace down for !, enter down for the menu. Ours as well: shift down for !, 123 up for a comma
+- [x] Address bars show that they are in peck mode, and it can be switched off there
 - [ ] Go through the owner's misread swipes. Letters that were left out are the weakest point in simulation
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
       layouts with other letters (ñ)

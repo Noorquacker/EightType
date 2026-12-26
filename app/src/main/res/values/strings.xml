@@ -47,8 +47,9 @@
     <string name="peck_about">Exactly the letters you tap, without corrections. Swiping goes back to slide mode</string>
     <string name="capitals">Capitals at the start of sentences and paragraphs</string>
     <string name="quotes">Curly quotes</string>
+    <string name="peck_password">No swiping in passwords</string>
     <string name="flicks">Flicks for punctuation</string>
-    <string name="flicks_about">In the corners. Up from 123 is a comma, up from enter a period. Down from shift is an exclamation mark, down from backspace a question mark</string>
+    <string name="flicks_about">Like Nintype 2. Down from B, N or M is a period, down from C or V a comma. Up from backspace or enter is a question mark, down from backspace an exclamation mark. Down from enter is the menu. On the left as well: down from shift is an exclamation mark, up from 123 a comma</string>
     <string name="misread">Save misread swipes</string>
     <string name="misread_about">When you correct a word, how your fingers moved and both words are kept, on this phone only, until you export or delete them. Never in private mode</string>
     <string name="misread_file">Misread swipes</string>
@@ -59,7 +60,7 @@
     <string name="hold">Long press after</string>
     <string name="top_bar">Top bar</string>
     <string name="compact">Compact: words in the space bar</string>
-    <string name="compact_about">Like Nintype 2, without a top bar. Flick a word in the space bar up or down for another one, hold the space bar for the menu</string>
+    <string name="compact_about">Like Nintype 2, without a top bar. Flick a word in the space bar up or down for another one, hold the space bar or enter for the menu</string>
     <string name="period">Period key in compact mode</string>
     <string name="period_about">Without it, there is more room for words. Two quick taps on the space bar are a period as well</string>
     <string name="back">Back</string>
