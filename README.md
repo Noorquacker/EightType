@@ -1,4 +1,4 @@
-# EightType
+# NoorType™
 
 A free and open source swipe keyboard for Android, for everyone who misses Nintype: swipe with two thumbs at once, tap in between, and
 let short pauses put the spaces.
@@ -30,7 +30,7 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 
 ## Install
 
-Get the APK from [Releases](https://github.com/Noorquacker/EightType/releases), open EightType, and follow the two steps at the top. Android 7 or later.
+Get the APK from [Releases](https://github.com/Noorquacker/EightType/releases), open NoorType™, and follow the two steps at the top. Android 7 or later.
 
 If you came from Nintype, look at *Words in the top bar* and *Motion* in the settings.
 
@@ -56,7 +56,7 @@ The engine is written in Rust and also runs on a desktop:
 
 ## Relation to Nintype
 
-EightType is an independent project and not connected to Nintype or its author. To feel the same, its engine was written anew after taking Nintype's
+NoorType™, known as EightType until 0.0.4, is an independent project and not connected to Nintype or its author. To feel the same, its engine was written anew after taking Nintype's
 Android version apart: it works in the same way, and the numbers that weigh its scores (`engine/src/tuning.rs`) are the same. This
 repository contains none of its code, word lists, graphics or sounds. Nintype and its successor
 are sold for iOS: if you have an iPhone, get those.

@@ -1,6 +1,7 @@
-# EightType, for agents
+# NoorType™, for agents
 
-A FOSS clone of Nintype for Android. Read this, then `ROADMAP.md` for what is next. Keep both true: update them in the commit that changes
+A FOSS clone of Nintype for Android. People see the name with the ™; it was EightType before 0.0.5, and still is in the repository's address, the
+packages and the engine's crate. The app's id has to stay, or nobody can update. Read this, then `ROADMAP.md` for what is next. Keep both true: update them in the commit that changes
 what they say.
 
 ## Never
@@ -86,4 +87,4 @@ No emojis in docs. Settings and strings in plain English.
 1. Raise `versionCode` and `versionName` in `app/build.gradle`.
 2. `./gradlew :app:assembleRelease`, and try that APK in an emulator, not only the debug one.
 3. Check that `git ls-files` has nothing of `decomp/`.
-4. Commit, tag `v1.2.3`, push both, `gh release create` with the APK as `EightType-1.2.3.apk` and notes for users.
+4. Commit, tag `v1.2.3`, push both, `gh release create` with the APK as `NoorType-1.2.3.apk` and notes for users.

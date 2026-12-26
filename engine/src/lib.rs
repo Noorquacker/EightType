@@ -1,4 +1,4 @@
-//! The engine of EightType: turns touches on a keyboard into words.
+//! The engine of NoorType™: turns touches on a keyboard into words.
 //!
 //! Start with [`engine::Engine`], touches in and scored words out, or [`composer::Composer`], the same with everything that learns.
 //! [`keyboard::Keyboard`] is what the app talks to.
