@@ -17,7 +17,8 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 - **Learning.** New words after some use, what you usually correct, and which words follow each other. Hold a suggestion to favorite it, rate it
   or never see it again. *My words* lists everything and saves it to a file.
 - **A top bar where the text flows by**, each word with what else it could have been above and below. Swipe a word up or
-  down to trade places with one of them, also further back. Or have three slots, or a list. And a menu: emoji, clipboard, text editing, private mode.
+  down to trade places with one of them, also further back. Or have three slots, or a list. And a menu: emoji, clipboard, text editing, private mode. Swiping
+  up or right from 123 opens the emoji, too.
 - **Compact, if you want:** no top bar, the words flow through the space bar, as in Nintype 2. Flick them there, and hold the space bar or enter for the menu.
 - **Punctuation without looking for it.** Two quick taps on space are a period. And, if you want, flicks as in Nintype 2: down from
   B, N or M for a period, from C or V for a comma, up from backspace for a question mark, down for an exclamation mark.

@@ -28,7 +28,8 @@ The rest of this are AI-generated
       in simulation, 5 % instead of 22 % with early thumbs
 - [x] Swipes that were corrected can be saved and exported, to be replayed here (`cargo run --release --example replay`)
 - [x] Flicks for punctuation as in Nintype 2 (off by default), as somebody with an iPhone reported them: B, N, M down for a period, C, V down for
-      a comma, backspace and enter up for ?, backspace down for !, enter down for the menu. Ours as well: shift down for !, 123 up for a comma
+      a comma, backspace and enter up for ?, backspace down for !, enter down for the menu. Ours as well: shift down for !
+- [x] Swiping up (Nintype 2) or right (Nintype 1) from 123 opens the emoji
 - [x] Address bars show that they are in peck mode, and it can be switched off there
 - [ ] Go through the owner's misread swipes. Letters that were left out are the weakest point in simulation
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
@@ -64,6 +65,7 @@ how much each is active.
 
 ## Later
 
+- [ ] Swiping right from 123: the quick emoji selector of Nintype 1 instead of the whole emoji panel, as an option
 - [ ] Words to emoji, emoji search
 - [ ] Selecting text by dragging from backspace
 - [ ] Corrections for pecked words

@@ -49,7 +49,7 @@
     <string name="quotes">Curly quotes</string>
     <string name="peck_password">No swiping in passwords</string>
     <string name="flicks">Flicks for punctuation</string>
-    <string name="flicks_about">Like Nintype 2. Down from B, N or M is a period, down from C or V a comma. Up from backspace or enter is a question mark, down from backspace an exclamation mark. Down from enter is the menu. On the left as well: down from shift is an exclamation mark, up from 123 a comma</string>
+    <string name="flicks_about">Like Nintype 2. Down from B, N or M is a period, down from C or V a comma. Up from backspace or enter is a question mark, down from backspace an exclamation mark. Down from enter is the menu. Down from shift is an exclamation mark as well</string>
     <string name="misread">Save misread swipes</string>
     <string name="misread_about">When you correct a word, how your fingers moved and both words are kept, on this phone only, until you export or delete them. Never in private mode</string>
     <string name="misread_file">Misread swipes</string>
