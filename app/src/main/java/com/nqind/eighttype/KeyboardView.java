@@ -79,6 +79,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private double seconds;
 
     private final Pulls pulls = new Pulls();
+    private Rainbow rainbow;  // or null
     private KeyPainter painter;
     private FingerPainter traces;
     private WordCurve curve;
@@ -214,11 +215,12 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         add(Kind.ENTER, enterLabel, 8.5f * key, top, 1.5f * key, row);
         float unit = Math.min(getWidth() / 540f, row / 92);  // the latter for wide screens, where rows are low
         if (painter == null || painter.unit != unit) {
-            painter = new KeyPainter(getContext(), settings, colors, unit);
+            rainbow = colors.rainbow ? new Rainbow(unit) : null;
+            painter = new KeyPainter(getContext(), settings, colors, unit, rainbow);
             painter.setShift(shift);
             painter.setPecking(pecking);
-            traces = new FingerPainter(settings, colors, painter);
-            curve = new WordCurve(settings, colors, painter.unit);
+            traces = new FingerPainter(settings, colors, painter, rainbow);
+            curve = new WordCurve(settings, colors, painter.unit, rainbow);
         }
         painter.set(keys, getWidth(), getHeight(), row, enterIcon);
         curve.set(keys);
@@ -363,6 +365,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         float elapsed = (float) Math.max(time - lastFrame, 0);
         listener.onFrame(time, elapsed);
         pulls.update(Math.min(elapsed, 0.1f));
+        if (rainbow != null) rainbow.update(Math.min(elapsed, 0.1f), fingers.size() > 0);
         lastFrame = Math.max(time, lastFrame);
         speed.step(0.2f, Math.min(elapsed, 0.1f) * 60);
         boolean moving = !speed.rests() || fingers.size() > 0 || time - flashed < FLASH + 0.1 || pulls.active() || traces.active() || curve.active(time);
@@ -390,9 +393,9 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         for (KeyBox b : keys) {
             boolean on = b.kind == Kind.SHIFT && shift != Shift.NONE;
             for (int i = 0; i < fingers.size(); ++i) on |= fingers.valueAt(i).key == b && !b.isLetter();
-            if (on) painter.drawShape(canvas, b.bounds, colors.pressed);
+            if (on) painter.drawPressed(canvas, b.bounds, colors.pressed);
             double left = 1 - (lastFrame - flashed) / FLASH;
-            if (b.kind == Kind.SPACE && left > 0) painter.drawShape(canvas, b.bounds, (int) ((colors.pressed >>> 24) * Math.min(left, 1)) << 24 | colors.pressed & 0xffffff);
+            if (b.kind == Kind.SPACE && left > 0) painter.drawPressed(canvas, b.bounds, (int) ((colors.pressed >>> 24) * Math.min(left, 1)) << 24 | colors.pressed & 0xffffff);
         }
         traces.drawKeys(canvas, lastFrame);
         curve.draw(canvas, lastFrame);

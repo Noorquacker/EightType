@@ -12,7 +12,7 @@ import java.util.List;
 /** What a finger leaves behind: a trail that fades, a disc that shrinks away, and rings. */
 final class FingerPainter {
     private static final double TRAIL = 0.5, SHRINK = 0.44, RING = 0.34;
-    private static final float DISC = 25, DISC_EDGE = 5.5f, CIRCLE = 63, CIRCLE_EDGE = 6;  // units
+    private static final float DISC = 25, DISC_EDGE = 5.5f, CIRCLE = 63, CIRCLE_EDGE = 6;  // units, as all sizes
 
     /** One touch, from the start until nothing is left of it on the screen. */
     private static final class Mark {
@@ -66,6 +66,7 @@ final class FingerPainter {
     private final Settings settings;
     private final Colors colors;
     private final KeyPainter keys;
+    private final Rainbow rainbow;
     private final float unit;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), strip = new Paint();
     private final SparseArray<Mark> down = new SparseArray<>();
@@ -74,10 +75,13 @@ final class FingerPainter {
     private float[] corners = new float[0];
     private int[] shades = new int[0];
 
-    FingerPainter(Settings settings, Colors colors, KeyPainter keys) {
+    /** @param rainbow or null */
+    FingerPainter(Settings settings, Colors colors, KeyPainter keys, Rainbow rainbow) {
         this.settings = settings;
         this.colors = colors;
         this.keys = keys;
+        this.rainbow = rainbow;
+        if (rainbow != null) line.setShader(rainbow.shader);
         unit = keys.unit;
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
@@ -117,7 +121,7 @@ final class FingerPainter {
             // The key that was tapped lights up and stretches.
             box.set(m.key.bounds);
             box.inset(0, -box.height() * 0.25f * t);
-            keys.drawShape(canvas, box, shade(0.3f * (float) Math.pow(1 - t, 1.6)));
+            keys.drawPressed(canvas, box, shade(0.3f * (float) Math.pow(1 - t, 1.6)));
         }
     }
 
@@ -128,7 +132,7 @@ final class FingerPainter {
             if (!settings.cursor) continue;
             float x = m.x[m.count - 1], y = m.y[m.count - 1];
             if (now < m.lifted) {
-                drawCircle(canvas, x, y, CIRCLE, CIRCLE_EDGE, 0.15f);
+                drawCircle(canvas, x, y, rainbow != null ? 107 : CIRCLE, CIRCLE_EDGE, rainbow != null ? 0.25f : 0.15f);
                 drawDisc(canvas, x, y, 1);
                 continue;
             }
@@ -158,8 +162,10 @@ final class FingerPainter {
 
     private void drawDisc(Canvas canvas, float x, float y, float size) {
         fill.setColor(colors.touch);
+        if (rainbow != null) fill.setShader(rainbow.shader);
         canvas.drawCircle(x, y, DISC * size * unit, fill);
-        fill.setColor(colors.disc);
+        fill.setShader(null);
+        fill.setColor(rainbow != null ? 0xff000000 | Rainbow.mix(rainbow.at(x, y), 0xffffff, 0.45f) : colors.disc);
         canvas.drawCircle(x, y, (DISC - DISC_EDGE) * size * unit, fill);
     }
 
@@ -190,7 +196,9 @@ final class FingerPainter {
                 sideY = dx / length;
             }
             float left = 1 - part(now - m.times[i], TRAIL), half = (1.5f + 1.5f * left) * unit;
-            int solid = shade(0.8f * left), clear = solid & 0xffffff;
+            int solid = shade(0.8f * left);
+            if (rainbow != null) solid = solid & 0xff000000 | rainbow.at(x, y);
+            int clear = solid & 0xffffff;
             points = corner(points, x, y, sideX, sideY, -half - 1, clear);
             points = corner(points, x, y, sideX, sideY, -half, solid);
             points = corner(points, x, y, sideX, sideY, half, solid);

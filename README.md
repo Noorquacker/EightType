@@ -7,6 +7,7 @@ Early days: it is good enough for daily typing in English, has the first of the 
 its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 
 <img src="docs/keyboard.png" alt="The word hello, swiped, as a curve through its letters" width="360">
+<img src="docs/rainbow.png" alt="The black theme with rainbow colors around the finger" width="360">
 
 ## What it does
 

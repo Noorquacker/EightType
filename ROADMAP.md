@@ -38,6 +38,7 @@ how much each is active.
 - [x] The word as a curve through its keys, drawn from start to end under the letters
 - [x] Edges that light up around the finger
 - [x] A theme like Nintype's first one, light and dark, with thin round letters
+- [x] The owner's theme: black, with rainbow LCD (light on the edges), trail, disc and rings
 - [x] Canvas keeps up with 120 Hz on a Pixel 9a: fewer than 1 % late frames, so no OpenGL ES
 - [x] The top bar like Nintype's: the text flows by, other words above and below each, choose by sliding
 - [ ] Merge two words, or split one, in the bar; its chooser with capitals and scores

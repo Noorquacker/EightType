@@ -112,8 +112,8 @@ final class FlowBar extends View {
         this.listener = listener;
         text.setTypeface(settings.typeface(context));
         text.setTextAlign(Paint.Align.CENTER);
-        text.setColor(colors.text);
-        fill.setColor(colors.text);
+        text.setColor(colors.letters);
+        fill.setColor(colors.letters);
     }
 
     private static double now() {

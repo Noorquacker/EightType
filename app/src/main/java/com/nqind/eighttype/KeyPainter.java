@@ -27,13 +27,15 @@ final class KeyPainter {
     private final Context context;
     private final Settings settings;
     private final Colors colors;
+    private final Rainbow rainbow;  // or null
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseArray<Drawable> icons = new SparseArray<>();
     private final Matrix place = new Matrix();
 
     private List<KeyBox> keys;
     private int width, height;
-    final float unit, gap;
+    final float unit;
+    private final float gap, gapAbove;  // around the shape of a key
     private final float corner;
     /** The usual size of a key, which text is a part of */
     private float size;
@@ -49,14 +51,16 @@ final class KeyPainter {
     private Paint light;
     private RadialGradient spot;
 
-    /** @param unit of Pulls, in pixels */
-    KeyPainter(Context context, Settings settings, Colors colors, float unit) {
+    /** @param unit of Pulls, in pixels @param rainbow for the light, or null */
+    KeyPainter(Context context, Settings settings, Colors colors, float unit, Rainbow rainbow) {
         this.context = context;
         this.settings = settings;
         this.colors = colors;
+        this.rainbow = rainbow;
         this.unit = unit;
-        gap = (colors.classic ? 3 : 2.2f) * unit;
-        corner = (colors.classic ? 8 : 6.5f) * unit;
+        gap = (colors.classic ? 3 : colors.rainbow ? 5.5f : 2.2f) * unit;
+        gapAbove = colors.rainbow ? 14 * unit : gap;
+        corner = (colors.classic ? 8 : colors.rainbow ? 10 : 6.5f) * unit;
         label.setTextAlign(Paint.Align.CENTER);
         label.setTypeface(settings.typeface(context));
         line.setStyle(Paint.Style.STROKE);
@@ -99,7 +103,8 @@ final class KeyPainter {
                 if (color != colors.background) drawShape(canvas, k.bounds, colors.classic && color != 0 ? 0xff000000 : color);
                 fill.setShader(null);
                 if (k.kind == KeyBox.Kind.SPACE && !settings.borders && !settings.speed) drawSpace(canvas, k.bounds);
-                if (pecking) drawOutline(canvas, k.bounds);
+                if (colors.edge != 0) drawEdge(canvas, k.bounds);
+                if (pecking) drawOutline(canvas, k.bounds, colors.outline, 2);
             }
             shapesPaint = KeyMesh.paint(shapes);
         }
@@ -134,50 +139,96 @@ final class KeyPainter {
     /** The keys around a finger shine at their edges, in a ring that flares up and gets wider when it goes. */
     private void drawLight(Canvas canvas, Pulls pulls) {
         if (!pulls.active()) return;
-        if (light == null) {
-            Bitmap edges = picture();
-            Canvas c = new Canvas(edges);
-            line.setStrokeCap(Paint.Cap.BUTT);
-            line.setColor(colors.light);
-            line.setAlpha(7);
-            for (int i = 1; i <= 20; ++i) {  // soft, brighter to the outside
-                line.setStrokeWidth(2 * i * unit);
-                for (KeyBox k : keys) {
-                    c.save();
-                    c.clipRect(k.bounds.left + gap, k.bounds.top + gap, k.bounds.right - gap, k.bounds.bottom - gap);
-                    c.drawRoundRect(k.bounds.left + gap, k.bounds.top + gap, k.bounds.right - gap, k.bounds.bottom - gap, corner, corner, line);
-                    c.restore();
-                }
-            }
-            light = KeyMesh.paint(edges);
-            spot = new RadialGradient(0, 0, 1, new int[] {0x00ffffff, 0x30ffffff, Color.WHITE, 0x00ffffff}, new float[] {0, 0.35f, 0.65f, 1}, Shader.TileMode.CLAMP);
-            light.setShader(new ComposeShader(light.getShader(), spot, PorterDuff.Mode.DST_IN));
-        }
+        if (light == null) light = rainbow == null ? softLight() : rainbowLight();
         for (int i = 0; i < 2; ++i) {
             float activity = pulls.activity(i);
             if (activity == 0) continue;
-            float radius = (90 + 60 * (1 - activity)) * unit;
+            float radius = ((rainbow == null ? 90 : 120) + 60 * (1 - activity)) * unit;
             place.setScale(radius, radius);
             place.postTranslate(pulls.x(i) * unit, pulls.y(i) * unit);
             spot.setLocalMatrix(place);
-            light.setAlpha(Math.round(255 * activity * (2 - 1.5f * activity) * settings.light));
+            float strength = rainbow == null ? activity * (2 - 1.5f * activity) * settings.light : Math.min(activity * 1.7f * settings.light, 1);
+            light.setAlpha(Math.round(255 * strength));
             if (isBent(canvas, pulls)) mesh.draw(canvas, light);
             else canvas.drawRect(0, 0, width, height, light);
         }
     }
 
+    private Paint softLight() {
+        Bitmap edges = picture();
+        Canvas canvas = new Canvas(edges);
+        line.setStrokeCap(Paint.Cap.BUTT);
+        line.setColor(colors.light);
+        line.setAlpha(7);
+        for (int i = 1; i <= 20; ++i) {  // brighter to the outside
+            line.setStrokeWidth(2 * i * unit);
+            for (KeyBox k : keys) {
+                shape(k.bounds, 0);
+                canvas.save();
+                canvas.clipRect(shape);
+                canvas.drawRoundRect(shape, corner, corner, line);
+                canvas.restore();
+            }
+        }
+        spot = new RadialGradient(0, 0, 1, new int[] {0x00ffffff, 0x30ffffff, Color.WHITE, 0x00ffffff}, new float[] {0, 0.35f, 0.65f, 1}, Shader.TileMode.CLAMP);
+        return near(edges);
+    }
+
+    /** Thin and bright, in the color of the place. */
+    private Paint rainbowLight() {
+        Bitmap edges = picture();
+        Canvas canvas = new Canvas(edges);
+        for (KeyBox k : keys) drawOutline(canvas, k.bounds, colors.light, 2.5f);
+        spot = new RadialGradient(0, 0, 1, new int[] {Color.WHITE, Color.WHITE, 0x00ffffff}, new float[] {0, 0.55f, 1}, Shader.TileMode.CLAMP);
+        Paint paint = near(edges);
+        paint.setShader(new ComposeShader(paint.getShader(), rainbow.shader, PorterDuff.Mode.SRC_IN));
+        return paint;
+    }
+
+    /** Only where the spot is. */
+    private Paint near(Bitmap edges) {
+        Paint paint = KeyMesh.paint(edges);
+        paint.setShader(new ComposeShader(paint.getShader(), spot, PorterDuff.Mode.DST_IN));
+        return paint;
+    }
+
     // Single keys
+
+    private final RectF shape = new RectF();
+
+    private void shape(RectF bounds, float smaller) {
+        shape.set(bounds);
+        shape.inset(gap + smaller, gapAbove + smaller);
+    }
 
     void drawShape(Canvas canvas, RectF bounds, int color) {
         fill.setColor(color);
-        canvas.drawRoundRect(bounds.left + gap, bounds.top + gap, bounds.right - gap, bounds.bottom - gap, corner, corner, fill);
+        shape(bounds, 0);
+        canvas.drawRoundRect(shape, corner, corner, fill);
     }
 
-    private void drawOutline(Canvas canvas, RectF bounds) {
-        float in = gap + unit;
-        line.setColor(colors.outline);
-        line.setStrokeWidth(2 * unit);
-        canvas.drawRoundRect(bounds.left + in, bounds.top + in, bounds.right - in, bounds.bottom - in, corner, corner, line);
+    /** Only the upper one, which gets lost on the way down. */
+    private void drawEdge(Canvas canvas, RectF bounds) {
+        float top = bounds.top + gapAbove;
+        line.setShader(new LinearGradient(0, top + 2 * unit, 0, top + 1.2f * corner, colors.edge, colors.edge & 0xffffff, Shader.TileMode.CLAMP));
+        drawOutline(canvas, bounds, 0xffffffff, 2);
+        line.setShader(null);
+    }
+
+    /** @param wide in units */
+    private void drawOutline(Canvas canvas, RectF bounds, int color, float wide) {
+        float half = wide / 2 * unit;
+        shape(bounds, half);
+        line.setColor(color);
+        line.setStrokeWidth(wide * unit);
+        canvas.drawRoundRect(shape, corner, corner, line);
+    }
+
+    /** The key is pressed or on. */
+    void drawPressed(Canvas canvas, RectF bounds, int color) {
+        if (rainbow != null) fill.setShader(rainbow.shader);
+        drawShape(canvas, bounds, color);
+        fill.setShader(null);
     }
 
     private void drawSpace(Canvas canvas, RectF bounds) {
@@ -193,7 +244,7 @@ final class KeyPainter {
         if (icon != 0) {
             Drawable image = icons.get(icon);
             if (image == null) icons.put(icon, image = context.getDrawable(icon).mutate());
-            image.setTint(colors.text);
+            image.setTint(colors.letters);
             int half = Math.round(size * 0.2f), x = Math.round(b.centerX()), y = Math.round(b.centerY());
             image.setBounds(x - half, y - half, x + half, y + half);
             image.draw(canvas);
@@ -203,7 +254,7 @@ final class KeyPainter {
         label.setTextSize(size * (text.length() > 1 ? 0.3f : settings.roundLetters ? 0.52f : 0.42f));
         float wide = label.measureText(text), room = b.width() - 4 * gap;
         if (wide > room) label.setTextSize(label.getTextSize() * room / wide);
-        drawText(canvas, text, b.centerX(), b.centerY() + (k.hint.isEmpty() ? 0 : size * 0.03f), colors.text);
+        drawText(canvas, text, b.centerX(), b.centerY() + (k.hint.isEmpty() ? 0 : size * 0.03f), colors.letters);
         if (k.hint.isEmpty()) return;
         label.setTextSize(size * 0.2f);
         drawText(canvas, k.hint, b.centerX(), b.top + size * 0.2f, colors.hint);
@@ -211,7 +262,7 @@ final class KeyPainter {
 
     /** In the space bar: words per minute, and below that how long it has been. */
     void drawSpeed(Canvas canvas, RectF bounds, float wordsPerMinute, double seconds) {
-        int pale = colors.text & 0xffffff | 0x70000000;
+        int pale = colors.letters & 0xffffff | 0x70000000;
         label.setTextSize(size * 0.56f);
         drawText(canvas, Math.round(wordsPerMinute) + " wpm", bounds.centerX(), bounds.centerY() - size * 0.06f, pale);
         label.setTextSize(size * 0.17f);

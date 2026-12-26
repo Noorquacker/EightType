@@ -59,7 +59,7 @@ final class TopBar extends LinearLayout {
     }
 
     void setOn(ImageView button, boolean on) {
-        button.setImageTintList(ColorStateList.valueOf(on ? colors.accent : colors.text));
+        button.setImageTintList(ColorStateList.valueOf(on ? colors.accent : colors.letters));
         button.setSelected(on);
     }
 
@@ -88,7 +88,7 @@ final class TopBar extends LinearLayout {
         view.setTextSize(18);
         view.setTypeface(settings.typeface(getContext()));
         view.setMaxLines(1);
-        view.setTextColor(strong ? colors.text : colors.hint | 0xb0000000);
+        view.setTextColor(strong ? colors.letters : colors.hint | 0xb0000000);
         view.setGravity(Gravity.CENTER);
         view.setPadding(margin, 0, margin, 0);
         view.setOnClickListener(v -> tap.run());
@@ -104,7 +104,7 @@ final class TopBar extends LinearLayout {
     private ImageView icon(int icon, int description, Runnable action) {
         ImageView view = new ImageView(getContext());
         view.setImageResource(icon);
-        view.setImageTintList(ColorStateList.valueOf(colors.text));
+        view.setImageTintList(ColorStateList.valueOf(colors.letters));
         view.setScaleType(ImageView.ScaleType.CENTER);
         view.setContentDescription(getContext().getString(description));
         view.setPadding(margin, 0, margin, 0);

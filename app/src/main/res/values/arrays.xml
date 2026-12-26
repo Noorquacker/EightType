@@ -2,8 +2,8 @@
 <resources>
     <string-array name="capitals"><item>Always, except for passwords and addresses</item><item>Where the app asks for them</item><item>Never</item></string-array>
     <string-array name="capitals_values" translatable="false"><item>always</item><item>field</item><item>never</item></string-array>
-    <string-array name="themes"><item>Classic, like Nintype</item><item>Plain, like the system</item><item>Light</item><item>Dark</item><item>Black</item></string-array>
-    <string-array name="themes_values" translatable="false"><item>classic</item><item>system</item><item>light</item><item>dark</item><item>black</item></string-array>
+    <string-array name="themes"><item>Classic, like Nintype</item><item>Plain, like the system</item><item>Light</item><item>Dark</item><item>Black</item><item>Black with rainbow, like Nintype</item></string-array>
+    <string-array name="themes_values" translatable="false"><item>classic</item><item>system</item><item>light</item><item>dark</item><item>black</item><item>rainbow</item></string-array>
     <string-array name="accents"><item>Blue</item><item>Green</item><item>Orange</item><item>Red</item><item>Pink</item><item>Purple</item><item>From the wallpaper (Android 12)</item></string-array>
     <string-array name="accents_values" translatable="false"><item>blue</item><item>green</item><item>orange</item><item>red</item><item>pink</item><item>purple</item><item>system</item></string-array>
     <string-array name="vibrations"><item>Like the system</item><item>Off</item><item>Light</item><item>Strong</item></string-array>

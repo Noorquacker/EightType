@@ -29,6 +29,7 @@ final class WordCurve {
     private final Settings settings;
     private final Colors colors;
     private final float unit;
+    private final Rainbow rainbow;
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final PathMeasure measure = new PathMeasure();
     private final Path part = new Path();
@@ -38,10 +39,12 @@ final class WordCurve {
     private final PathMeasure way = new PathMeasure();
     private final List<Word> old = new ArrayList<>();
 
-    WordCurve(Settings settings, Colors colors, float unit) {
+    /** @param rainbow for the colorful curve, or null */
+    WordCurve(Settings settings, Colors colors, float unit, Rainbow rainbow) {
         this.settings = settings;
         this.colors = colors;
         this.unit = unit;
+        this.rainbow = rainbow;
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
@@ -183,6 +186,7 @@ final class WordCurve {
         // Where pieces meet they cover each other, so they become see-through together.
         if (alpha < 1) canvas.saveLayerAlpha(w.bounds.left - wide, w.bounds.top - wide, w.bounds.right + wide, w.bounds.bottom + wide, Math.round(255 * alpha));
         line.setStrokeWidth(wide);
+        if (rainbow != null && colorful) line.setShader(rainbow.shader);
         float left = w.length * progress;
         for (int i = 0; i < w.pieces.size() && left > 0; ++i) {
             line.setColor(colorful ? colors.palette[i % colors.palette.length] : colors.accent);
@@ -197,6 +201,7 @@ final class WordCurve {
             }
             left -= length;
         }
+        line.setShader(null);
         if (alpha < 1) canvas.restore();
     }
 }
