@@ -19,6 +19,8 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 - **A top bar where the text flows by**, each word with what else it could have been above and below. Swipe a word up or
   down to trade places with one of them, also further back. Or have three slots, or a list. And a menu: emoji, clipboard, text editing, private mode.
 - **Compact, if you want:** no top bar, the words flow through the space bar, as in Nintype 2. Flick them there, and hold the space bar for the menu.
+- **Punctuation without looking for it.** Two quick taps on space are a period. And, if you want, flicks as in Nintype 2: from the middle down
+  to the space bar for a comma, from shift down for !, from backspace down for ?, from enter up for a period.
 - **It moves.** Keys lean toward the finger, their edges light up, fingers leave a trail and rings, and the word is drawn as a curve through
   its letters. Each of these has its strength, or can be off.
 - **Settings that show at once** on the keyboard: themes, colors, height, number row, vibration and more.

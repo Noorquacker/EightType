@@ -46,6 +46,36 @@ final class Strokes {
         touching(pointer).lifted = true;
     }
 
+    /** Whether the finger went straight down so far. @param aside how far it may be from the line, in pixels */
+    boolean goesDown(int pointer, float aside) {
+        Stroke s = touching(pointer);
+        if (s == null) return false;
+        double[] from = s.points.get(0), to = s.points.get(s.points.size() - 1);
+        double dx = to[0] - from[0], dy = to[1] - from[1];
+        if (dy <= 0 || Math.abs(dx) > dy * 0.6) return false;
+        for (double[] p : s.points) {
+            double along = Math.min(Math.max((p[1] - from[1]) / dy, 0), 1);
+            if (Math.abs(p[0] - from[0] - dx * along) > aside || p[1] < from[1] - aside || p[1] > to[1] + aside) return false;
+        }
+        return true;
+    }
+
+    float[] start(int pointer) {
+        double[] p = touching(pointer).points.get(0);
+        return new float[] {(float) p[0], (float) p[1]};
+    }
+
+    float[] end(int pointer) {
+        List<double[]> points = touching(pointer).points;
+        double[] p = points.get(points.size() - 1);
+        return new float[] {(float) p[0], (float) p[1]};
+    }
+
+    /** The fingers that are down */
+    int[] touching() {
+        return strokes.stream().filter(s -> !s.lifted).mapToInt(s -> s.pointer).toArray();
+    }
+
     boolean isTouching(int pointer) {
         return touching(pointer) != null;
     }

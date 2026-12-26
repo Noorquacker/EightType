@@ -33,7 +33,10 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         /** On the space bar, if the words are there. False if this field has none, so that the cursor may move. */
         boolean onFlick(float x, boolean up);
 
-        /** The same: it is held. */
+        /** Shift was flicked down, or enter up, for this mark. False if that means nothing in this field. */
+        boolean onMark(String mark);
+
+        /** The space bar is held, if the words are there. */
         void onSpaceHeld();
 
         void onKey(Kind key, String text, double time);
@@ -376,11 +379,17 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         if (!next.isLetter() && !inOrder(next)) return;
         for (int i = fingers.size() - 1; i >= 0; --i) {
             Finger held = fingers.valueAt(i);
-            if (!inOrder(held.key) || held.dragged) continue;
+            if (!inOrder(held.key) && !flicked(held) || held.dragged) continue;
             int pointer = fingers.keyAt(i);
             fingers.removeAt(i);
             send(held, Action.UP, pointer, held.x, held.y, time);
         }
+    }
+
+    private boolean flicked(Finger f) {
+        float dx = f.x - f.startX, dy = f.y - f.startY;
+        boolean erases = f.key.kind == Kind.BACKSPACE;
+        return settings.flicks && (erases ? dy > f.key.bounds.height() / 2 && dy > Math.abs(dx) : !mark(f.key, dx, dy).isEmpty());
     }
 
     private static boolean inOrder(KeyBox key) {
@@ -399,8 +408,15 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         } else if (b.kind == Kind.SPACE && (finger.done || dragSpace(finger, action, x, y))) {
             return;
         } else if (action == Action.UP) {
-            listener.onKey(b.kind, b.text, time);
+            String mark = settings.flicks ? mark(b, x - finger.startX, y - finger.startY) : "";
+            if (mark.isEmpty() || !listener.onMark(mark)) listener.onKey(b.kind, b.text, time);
         }
+    }
+
+    /** What a flick from this key stands for. */
+    private static String mark(KeyBox key, float dx, float dy) {
+        if (Math.abs(dy) < key.bounds.height() / 2 || Math.abs(dy) < Math.abs(dx)) return "";
+        return key.kind == Kind.SHIFT && dy > 0 ? "!" : key.kind == Kind.ENTER && dy < 0 ? "." : "";
     }
 
     /** False if it still may be a tap. */

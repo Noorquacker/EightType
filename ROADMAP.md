@@ -27,6 +27,7 @@ The rest of this are AI-generated
 - [x] Big words with two thumbs: one may wait on its key, or be there early, while the other goes on. Lost long words: 1 % instead of 5 %
       in simulation, 5 % instead of 22 % with early thumbs
 - [x] Swipes that were corrected can be saved and exported, to be replayed here (`cargo run --release --example replay`)
+- [x] Flicks for punctuation as in Nintype 2 (off by default): middle to space, backspace down, shift down, enter up
 - [ ] Go through the owner's misread swipes. Letters that were left out are the weakest point in simulation
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
       layouts with other letters (ñ)
