@@ -41,6 +41,8 @@ public final class KeyboardService extends InputMethodService
     private static final double RESTORABLE = 8;  // seconds
     private static final int NONE = -1;
     private static final String COMMA = "cv", PERIOD = "bnm";  // flicked down from these letters
+    private static final String TOP_ROW = "qwertyuiop";  // flicked up for digits
+    private static final float FLICK_ASIDE = 0.04f;  // of the width, how far flicks may be from a straight line
     private static final String EMOJIFY = "emojify";  // from x, instead of a mark
     private static final String PUNCTUATION = "?!'\"-:;@";  // on the period key
 
@@ -88,6 +90,7 @@ public final class KeyboardService extends InputMethodService
     private String asked = "";  // the word that the bar shows all others for
     private FlowBar.Column askedColumn;  // where it is, if it can be changed
     private int lastPointer = NONE, choosing = NONE;  // the finger that is held down
+    private boolean flicking;  // it was not held, but flicked
     private String[] choices;
     private int chosen;
     private String symbol;  // on the key that is held, null for a letter
@@ -907,7 +910,7 @@ public final class KeyboardService extends InputMethodService
 
     /** What to show for the last word, once the finger is far enough below x. False if it is not, or this is something else. */
     private boolean emojify(int pointer) {
-        if (!markBelow(pointer).equals(EMOJIFY) || !isFlickedDown(pointer)) return false;
+        if (!markBelow(pointer).equals(EMOJIFY) || !isFlicked(pointer)) return false;
         float x = strokes.start(pointer)[0];
         keyboard.cancel(pointer);
         strokes.cancel(pointer);
@@ -1081,45 +1084,46 @@ public final class KeyboardService extends InputMethodService
             return;
         }
         if (action == KeyboardView.Action.DOWN) {
+            endFlick();
             lastPointer = pointer;
             symbol = null;
             shiftTaps.interrupt();
         }
         if (!asked.isEmpty()) ask("");
+        if (action != KeyboardView.Action.DOWN && !strokes.isTouching(pointer)) {  // see endStrokes() and endFlick()
+            if (action != KeyboardView.Action.MOVE) keyboard.cancel(pointer);
+            strokesDone();
+            return;
+        }
         if (plain || pecking) {
             // The engine only gets to know where the finger is, for long presses, and never that it was lifted.
             if (action == KeyboardView.Action.DOWN) {
                 keyboard.down(pointer, x, y, time);
-                if (!plain) strokes.down(pointer, x, y, time);
+                strokes.down(pointer, x, y, time);
             } else if (action == KeyboardView.Action.MOVE) {
                 keyboard.move(pointer, x, y, time);
                 double way = strokes.move(pointer, x, y, time);
-                if (!plain && emojify(pointer)) return;
-                if (way > width / 10 && markBelow(pointer).isEmpty()) slide(pointer);
-            } else if (action == KeyboardView.Action.UP && isFlickedDown(pointer)) {
-                typeMarkBelow(pointer);
+                if (emojify(pointer) || startFlick(pointer, x, y)) return;
+                if (!plain && way > width / 10 && flickOf(pointer).isEmpty()) slide(pointer);
+            } else if (action == KeyboardView.Action.UP && isFlicked(pointer)) {
+                typeFlick(pointer);
                 return;
-            } else if (action == KeyboardView.Action.UP && strokes.move(pointer, x, y, time) > width / 10) {  // so it was no flick
+            } else if (action == KeyboardView.Action.UP && strokes.move(pointer, x, y, time) > width / 10 && !plain) {  // so it was no flick
                 slide(pointer);
                 onLetters(action, pointer, x, y, time);
                 return;
             } else {
                 keyboard.cancel(pointer);
-                if (action == KeyboardView.Action.UP) strokes.up(pointer, x, y, time);
-                else strokes.cancel(pointer);
+                if (action == KeyboardView.Action.UP && !plain) strokes.up(pointer, x, y, time);
+                else strokes.cancel(pointer);  // passwords are not kept
             }
             if (action == KeyboardView.Action.UP) typePlain(x, y);
             typeWaiting();
             return;
         }
-        if (action != KeyboardView.Action.DOWN && !strokes.isTouching(pointer)) {  // see endStrokes()
-            if (action != KeyboardView.Action.MOVE) keyboard.cancel(pointer);
-            strokesDone();
-            return;
-        }
         switch (action) {
             case DOWN:
-                for (int p : strokes.touching()) if (isFlickedDown(p)) typeMarkBelow(p);
+                for (int p : strokes.touching()) if (isFlicked(p)) typeFlick(p);
                 if (!waiting.isEmpty()) endStrokes(time);
                 if (settings.autospace && keyboard.startsNewWord(x, y, time)) {
                     finishWord();
@@ -1139,11 +1143,11 @@ public final class KeyboardService extends InputMethodService
             case MOVE:
                 keyboard.move(pointer, x, y, time);
                 strokes.move(pointer, x, y, time);
-                if (emojify(pointer)) return;
+                if (emojify(pointer) || startFlick(pointer, x, y)) return;
                 break;
             case UP:
-                if (isFlickedDown(pointer)) {
-                    typeMarkBelow(pointer);
+                if (isFlicked(pointer)) {
+                    typeFlick(pointer);
                     return;
                 }
                 strokes.up(pointer, x, y, time);
@@ -1175,29 +1179,66 @@ public final class KeyboardService extends InputMethodService
 
     /** What the finger stands for if it goes on straight down, or "". */
     private String markBelow(int pointer) {
-        if (!settings.flicks && !settings.emojify || plain || numeric || !strokes.goesDown(pointer, width * 0.04f)) return "";
+        if (!settings.flicks && !settings.emojify || plain || numeric || !strokes.goesStraight(pointer, false, width * FLICK_ASIDE)) return "";
         float[] start = strokes.start(pointer);
         int key = keyAt(start[0], start[1]);
         if (key >= 0 && letters[key] == 'x') return settings.emojify && !address && search == null ? EMOJIFY : "";
         return key < 0 || !settings.flicks ? "" : COMMA.indexOf(letters[key]) >= 0 ? "," : PERIOD.indexOf(letters[key]) >= 0 ? "." : "";
     }
 
-    /** It is on the row below, and did not just roll there. */
-    private boolean isFlickedDown(int pointer) {
-        if (markBelow(pointer).isEmpty()) return false;
-        float[] start = strokes.start(pointer), end = strokes.end(pointer);
-        int key = keyAt(start[0], start[1]);
-        float top = bounds[4 * key + 1], bottom = bounds[4 * key + 3];
-        return end[1] > bottom && end[1] - start[1] > (bottom - top) / 2;
+    /** The digit and the symbols above a letter of the top row. Nothing else is there, so no swipe goes that way. */
+    private String marksAbove(int pointer) {
+        if (!strokes.goesStraight(pointer, true, width * FLICK_ASIDE)) return "";
+        float[] start = strokes.start(pointer);
+        int key = keyAt(start[0], start[1]), column = key < 0 ? -1 : TOP_ROW.indexOf(letters[key]);
+        return column < 0 ? "" : SwipeKeyboard.topRowSymbols(column);
     }
 
-    /** That stroke is no part of a word. */
-    private void typeMarkBelow(int pointer) {
+    /** The first one is what the flick stands for, the others are next to it. */
+    private String flickOf(int pointer) {
+        String above = marksAbove(pointer);
+        return above.isEmpty() ? markBelow(pointer) : above;
+    }
+
+    /** Whether the finger left the key that way. */
+    private boolean isFlicked(int pointer) {
+        if (flickOf(pointer).isEmpty()) return false;
+        float[] start = strokes.start(pointer), end = strokes.end(pointer);
+        int key = keyAt(start[0], start[1]);
+        float top = bounds[4 * key + 1], bottom = bounds[4 * key + 3], down = end[1] - start[1];
+        return Math.abs(down) > (bottom - top) / 2 && (down > 0 ? end[1] > bottom : end[1] < top);
+    }
+
+    /** The finger is still down: shows what is there to choose from. */
+    private boolean startFlick(int pointer, float x, float y) {
+        if (!isFlicked(pointer)) return false;
+        float[] start = strokes.start(pointer);
+        int key = keyAt(start[0], start[1]);
+        boolean down = y > start[1];
+        return startFlick(pointer, (bounds[4 * key] + bounds[4 * key + 2]) / 2, (bounds[4 * key + 1] + bounds[4 * key + 3]) / 2, down, down ? 0 : letters[key], flickOf(pointer), x, y);
+    }
+
+    /** @param letter of the key, or 0 if it has nothing else to offer @return false if another finger chooses already */
+    private boolean startFlick(int pointer, float keyX, float keyY, boolean down, int letter, String marks, float x, float y) {
+        if (choosing != NONE) return false;
+        showChoices(pointer, keyboard.startFlick(keyX, keyY, down, letter, marks, x, y), marks.substring(0, 1));
+        flicking = true;
+        return true;
+    }
+
+    /** What is pressed next comes after it. */
+    private void endFlick() {
+        if (flicking) choose(choosing, true);
+    }
+
+    /** It was so fast that there is nothing to show. */
+    private void typeFlick(int pointer) {
         if (emojify(pointer)) return;
-        String mark = markBelow(pointer);
+        String mark = flickOf(pointer).substring(0, 1);
         keyboard.cancel(pointer);
         strokes.cancel(pointer);
-        onMark(mark);
+        waiting.add(() -> typeSymbol(mark));
+        strokesDone();
     }
 
     /** -1 for none */
@@ -1206,6 +1247,19 @@ public final class KeyboardService extends InputMethodService
             if (letters[i] > ' ' && x >= bounds[4 * i] && y >= bounds[4 * i + 1] && x < bounds[4 * i + 2] && y < bounds[4 * i + 3]) return i;
         }
         return -1;
+    }
+
+    /** From a key that is no letter. Its finger comes to onChoice() from now on. */
+    @Override
+    public boolean onFlickedKey(int pointer, float keyX, float keyY, boolean down, String mark, float x, float y, double time) {
+        now = time;
+        shiftTaps.interrupt();
+        return !plain && !numeric && startFlick(pointer, keyX, keyY, down, 0, mark, x, y);
+    }
+
+    @Override
+    public void onChoice(KeyboardView.Action action, int pointer, float x, float y, double time) {
+        if (pointer == choosing) onLetters(action, pointer, x, y, time);
     }
 
     @Override
@@ -1225,6 +1279,7 @@ public final class KeyboardService extends InputMethodService
         }
         // As above, the engine only measures how long it is held.
         if (action == KeyboardView.Action.DOWN) {
+            endFlick();
             lastPointer = pointer;
             symbol = text;
             shiftTaps.interrupt();
@@ -1266,14 +1321,17 @@ public final class KeyboardService extends InputMethodService
 
     private void startChoices() {
         String own = symbol != null ? symbol : String.valueOf(keys.letterOf(lastPointer));
-        int column = "qwertyuiop".indexOf(own);
+        int column = TOP_ROW.indexOf(own);
         String above = own.equals(".") ? settings.compact ? PUNCTUATION.replace("!", "!,") : PUNCTUATION : column >= 0 && !settings.numberRow ? SwipeKeyboard.topRowSymbols(column) : "";
         String[] all = keyboard.startChoices(lastPointer, own.charAt(0), above);
-        if (all.length < 2) return;  // nothing else than the key itself
-        strokes.cancel(lastPointer);
+        if (all.length > 1) showChoices(lastPointer, all, own);  // otherwise there is only the key itself
+    }
+
+    private void showChoices(int pointer, String[] all, String first) {
+        strokes.cancel(pointer);
         choices = all;
-        choosing = lastPointer;
-        chosen = Arrays.asList(choices).indexOf(own);
+        choosing = pointer;
+        chosen = Arrays.asList(choices).indexOf(first);
         keys.choose(chosen);
         keys.showChoices(choices, keyboard.choiceBounds());
     }
@@ -1281,6 +1339,7 @@ public final class KeyboardService extends InputMethodService
     private void endChoices() {
         if (choosing != NONE) keyboard.cancel(choosing);
         choosing = NONE;
+        flicking = false;
         keys.showChoices(null, null);
     }
 
@@ -1471,6 +1530,8 @@ public final class KeyboardService extends InputMethodService
     public void onKey(KeyBox.Kind key, String text, double time) {
         now = time;
         asked = "";
+        endFlick();
+        if (key != KeyBox.Kind.SHIFT) shiftTaps.interrupt();
         switch (key) {
             case SHIFT:
                 Shift to = shiftTaps.tap(shownShift(), now);
@@ -1532,10 +1593,16 @@ public final class KeyboardService extends InputMethodService
     }
 
     @Override
-    public void onBackspace(KeyboardView.Action action, float x, float y, float keyWidth) {
+    public void onBackspace(KeyboardView.Action action, int pointer, float x, float y, float keyWidth) {
+        if (pointer == choosing) {
+            onLetters(action, pointer, x, y, System.currentTimeMillis() / 1000.0);
+            return;
+        }
         now = System.currentTimeMillis() / 1000.0;
         switch (action) {
             case DOWN:
+                endFlick();
+                shiftTaps.interrupt();
                 keyboard.backspaceDown(x, y, keyWidth);
                 backspaceX = x;
                 backspaceY = y;
@@ -1543,6 +1610,13 @@ public final class KeyboardService extends InputMethodService
                 break;
             case MOVE:
                 run(keyboard.backspaceMove(x, y));
+                // Not up, because that may go on to the left, for whole words.
+                float down = y - backspaceY;
+                if (settings.flicks && !erased && !plain && !numeric && down > keys.getHeight() / 8f && down > 1.5f * Math.abs(x - backspaceX)
+                        && startFlick(pointer, keys.getWidth() - width * 0.075f, backspaceY, true, 0, "!", x, y)) {
+                    keyboard.backspaceCancel();
+                    erased = true;
+                }
                 break;
             case UP:
                 // Up and down are marks, as long as it did not do anything else.

@@ -46,16 +46,17 @@ final class Strokes {
         touching(pointer).lifted = true;
     }
 
-    /** Whether the finger went straight down so far. @param aside how far it may be from the line, in pixels */
-    boolean goesDown(int pointer, float aside) {
+    /** Whether the finger went straight up or down so far. @param aside how far it may be from the line, in pixels */
+    boolean goesStraight(int pointer, boolean up, float aside) {
         Stroke s = touching(pointer);
         if (s == null) return false;
+        int way = up ? -1 : 1;
         double[] from = s.points.get(0), to = s.points.get(s.points.size() - 1);
-        double dx = to[0] - from[0], dy = to[1] - from[1];
-        if (dy <= 0 || Math.abs(dx) > dy * 0.6) return false;
+        double dx = to[0] - from[0], far = way * (to[1] - from[1]);
+        if (far <= 0 || Math.abs(dx) > far * 0.6) return false;
         for (double[] p : s.points) {
-            double along = Math.min(Math.max((p[1] - from[1]) / dy, 0), 1);
-            if (Math.abs(p[0] - from[0] - dx * along) > aside || p[1] < from[1] - aside || p[1] > to[1] + aside) return false;
+            double gone = way * (p[1] - from[1]), along = Math.min(Math.max(gone / far, 0), 1);
+            if (Math.abs(p[0] - from[0] - dx * along) > aside || gone < -aside || gone > far + aside) return false;
         }
         return true;
     }

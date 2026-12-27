@@ -25,7 +25,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         /** A digit or symbol, which may be held for others. */
         void onSymbol(Action action, int pointer, String text, float x, float y, double time);
 
-        void onBackspace(Action action, float x, float y, float keyWidth);
+        void onBackspace(Action action, int pointer, float x, float y, float keyWidth);
 
         /** The space bar is dragged. */
         void onCursor(Action action, float x, float y, float keyWidth, float keyHeight);
@@ -38,6 +38,11 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
 
         /** Shift was flicked down, or enter up, for this mark. False if that means nothing in this field. */
         boolean onMark(String mark);
+
+        /** The same while the finger is still down. True if there is a menu now, and the finger only is for that, see onChoice(). */
+        boolean onFlickedKey(int pointer, float keyX, float keyY, boolean down, String mark, float x, float y, double time);
+
+        void onChoice(Action action, int pointer, float x, float y, double time);
 
         /** Enter is held or flicked down, or the space bar is held where no word is, while the words are there. */
         void onMenu();
@@ -71,6 +76,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         final float startX, startY;
         float x, y, untilTick;
         boolean dragged, done;  // the latter: whatever else it does means nothing
+        boolean chooses;  // in a menu
 
         Finger(KeyBox key, float x, float y) {
             this.key = key;
@@ -426,16 +432,22 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         KeyBox b = finger.key;
         leaveTraces(finger, action, pointer, x, y, time);
         if (finger.done) return;
-        if (b.isLetter()) {
+        if (finger.chooses) {
+            listener.onChoice(action, pointer, x, y, time);
+        } else if (b.isLetter()) {
             listener.onLetters(action, pointer, x, y, time);
         } else if (b.kind == Kind.TEXT) {
             listener.onSymbol(action, pointer, b.text, x, y, time);
         } else if (b.kind == Kind.BACKSPACE) {
-            listener.onBackspace(action, x, y, getWidth() / 10f);
+            listener.onBackspace(action, pointer, x, y, getWidth() / 10f);
         } else if (b.kind == Kind.SPACE && dragSpace(finger, action, x, y) || b.kind == Kind.SYMBOLS && flickSymbols(finger, action, pointer, x, y, time)) {
             return;
         } else if (b.kind == Kind.ENTER && action == Action.DOWN) {
             waitForMenu(finger);
+        } else if (action == Action.MOVE && settings.flicks) {
+            float down = y - finger.startY;
+            String mark = mark(b, x - finger.startX, down);
+            finger.chooses = !mark.isEmpty() && listener.onFlickedKey(pointer, b.bounds.centerX(), b.bounds.centerY(), down > 0, mark, x, y, time);
         } else if (action == Action.UP) {
             float right = x - finger.startX, down = y - finger.startY;
             if (b.kind == Kind.SYMBOLS && right > b.bounds.height() / 2) {

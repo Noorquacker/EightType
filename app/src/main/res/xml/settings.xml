@@ -27,7 +27,7 @@
         <com.nqind.noortype.SliderPreference android:key="height" android:title="@string/height" android:defaultValue="170" least="100" most="220" step="5" />
         <SwitchPreference android:key="numbers" android:title="@string/number_row" android:defaultValue="false" />
         <SwitchPreference android:key="speed" android:title="@string/speed" android:summary="@string/speed_about" android:defaultValue="false" />
-        <SwitchPreference android:key="hints" android:title="@string/hints" android:defaultValue="true" />
+        <SwitchPreference android:key="hints" android:title="@string/hints" android:summary="@string/hints_about" android:defaultValue="true" />
         <SwitchPreference android:key="borders" android:title="@string/borders" android:defaultValue="true" />
         <SwitchPreference android:key="round" android:title="@string/round" android:defaultValue="true" />
     </PreferenceCategory>

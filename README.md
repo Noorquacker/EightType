@@ -20,6 +20,7 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
   down to trade places with one of them, also further back, or tap it for all of them. Or have three slots, or a list. And a menu: emoji, clipboard, text editing, private mode. Swiping
   down from 123 opens the emoji, which slide over the keys. Swiping up shows the ones you used last while the finger stays down: lift it from one to type it.
 - **Words to emoji.** Flick down from X and choose an emoji for the last word. All emoji can be searched, too, from their menu.
+- **Digits by flicking.** Up from a letter of the top row is its digit. Keep the finger down and slide on for the symbols next to it.
 - **Compact, if you want:** no top bar, the words flow through the space bar, as in Nintype 2. Flick or hold them there. Enter, or the space bar next to them, is held for the menu.
 - **Punctuation without looking for it.** Two quick taps on space are a period. And, if you want, flicks as in Nintype 2: down from
   B, N or M for a period, from C or V for a comma, up from backspace for a question mark, down for an exclamation mark.

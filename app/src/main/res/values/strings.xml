@@ -90,6 +90,7 @@
     <string name="speed">Typing speed in the space bar</string>
     <string name="speed_about">Words per minute over the last seconds. Below it, how long you have been typing.</string>
     <string name="hints">Digits on the top letters</string>
+    <string name="hints_about">Flick up from one of them, or hold it, for its digit and more</string>
     <string name="borders">Shapes around the keys</string>
     <string name="trail">Trail of the finger</string>
     <string name="round">Round, thin letters</string>
