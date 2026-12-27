@@ -13,7 +13,8 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
   code of our own.
 - Never commit `keystore.properties` or a keystore. Losing the release key (`~/.android/eighttype-release.jks`) means that nobody can update.
 - Never add the internet permission, or log what is typed.
-- Do not push or release unless the owner asks for it. Committing needs no question: do it whenever something is done and tested.
+- Never raise the version or make a GitHub release without asking the owner first. Commit and push without asking, whenever something is done and
+  tested.
 - If the owner's phone is connected, install the signed release build there when a change is done and tested. Nothing else on it without asking: no
   typing, no settings, no other apps. Always name the device: `adb -s ...`.
 - The bar shows what each word could be instead at practically all times while typing. Nothing else may take that place without asking.
@@ -113,6 +114,8 @@ cares about most is the number of the release.
 No emojis in docs. Settings and strings in plain English.
 
 ## Release
+
+Only after the owner said yes.
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle`.
 2. `./gradlew :app:assembleRelease`, and try that APK in an emulator, not only the debug one.
