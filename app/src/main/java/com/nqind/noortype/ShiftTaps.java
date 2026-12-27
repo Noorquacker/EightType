@@ -4,7 +4,7 @@ import com.nqind.noortype.engine.SwipeKeyboard.Shift;
 
 /** What shift becomes when it is tapped: on and off in turn, and twice in a row always is for capitals only. */
 final class ShiftTaps {
-    private static final double TWICE = 0.4;  // seconds
+    private static final double TWICE = 0.25;  // seconds
 
     private double last = Double.NEGATIVE_INFINITY;
 

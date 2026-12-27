@@ -14,7 +14,7 @@ public final class ShiftTapsTest {
     @Test
     public void slowTapsNeverLock() {
         assertEquals(NEXT, taps.tap(NONE, 1));
-        assertEquals(NONE, taps.tap(NEXT, 2));
+        assertEquals(NONE, taps.tap(NEXT, 1.3));
         assertEquals(NEXT, taps.tap(NONE, 3));
     }
 
