@@ -13,8 +13,8 @@ final class Settings {
     final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, compact, period, flicks, emojify;
     final float pause, hold;  // seconds
     final float barHeight;  // 1 is usual
-    private final float height;  // of a row, as a part of the keyboard's width
-    private final int rows;
+    private final Shape upright, wide;
+    final int rows;
     final String bar;  // "flow", "slots" or "list"
     final String capitals, accent, vibration;
     final String theme, nightTheme;  // see Themes; the latter is for dark mode, or empty if it is the same
@@ -59,7 +59,8 @@ final class Settings {
         numberRow = s.getBoolean("numbers", false);
         speed = s.getBoolean(SPEED, false);
         misread = s.getBoolean("misread", false);
-        height = s.getInt("height", 170) / 1000f;
+        upright = Shape.read(s, false);
+        wide = Shape.read(s, true);
         barHeight = s.getInt("bar_height", 100) / 100f;
         rows = numberRow ? 5 : 4;
         vibration = s.getString("vibration", "system");
@@ -67,14 +68,18 @@ final class Settings {
         clipboard = s.getBoolean("clipboard", true);
     }
 
-    /** In pixels. The keyboard leaves half of the screen free, also when that is wide. */
+    Shape shape(DisplayMetrics screen) {
+        return Shape.isWide(screen) ? wide : upright;
+    }
+
+    /** In pixels */
     float rowHeight(DisplayMetrics screen) {
-        return Math.min(screen.widthPixels * height, screen.heightPixels * 0.44f / rows);
+        return shape(screen).rowHeight(rows, screen);
     }
 
     /** For a picture of it that is this wide */
     float rowHeight(int width) {
-        return width * height;
+        return width * upright.height / 1000f;
     }
 
     /** Of what is on the keys and in the bar. */

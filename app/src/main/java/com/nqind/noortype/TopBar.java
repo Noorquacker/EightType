@@ -39,8 +39,8 @@ final class TopBar extends LinearLayout {
     }
 
     /** Flowing text has as much room as in Nintype, where a row of keys is 54 units high. Less in landscape */
-    int height(DisplayMetrics screen) {
-        float flowing = Math.min(settings.rowHeight(screen) * FlowBar.HEIGHT / 54, screen.heightPixels * 0.11f);
+    int height(DisplayMetrics screen, float row) {
+        float flowing = Math.min(row * FlowBar.HEIGHT / 54, screen.heightPixels * 0.11f);
         return Math.round(settings.barHeight * (flow == null ? HEIGHT * screen.density : flowing));
     }
 
@@ -101,7 +101,7 @@ final class TopBar extends LinearLayout {
         return view;
     }
 
-    private ImageView icon(int icon, int description, Runnable action) {
+    ImageView icon(int icon, int description, Runnable action) {
         ImageView view = new ImageView(getContext());
         view.setImageResource(icon);
         view.setImageTintList(ColorStateList.valueOf(colors.letters));

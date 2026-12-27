@@ -8,6 +8,7 @@ import android.graphics.RectF;
 import android.inputmethodservice.InputMethodService;
 import android.os.SystemClock;
 import android.text.InputType;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
@@ -36,26 +37,34 @@ import com.nqind.noortype.engine.SwipeKeyboard.Suggestion;
  * punctuation mark or a pause ends it.
  */
 public final class KeyboardService extends InputMethodService
-        implements KeyboardView.Listener, FlowBar.Listener, EmojiPanel.Listener, EmojiSearch.Listener, EditPanel.Listener, SharedPreferences.OnSharedPreferenceChangeListener {
+        implements KeyboardView.Listener, FlowBar.Listener, EmojiPanel.Listener, EmojiSearch.Listener, EditPanel.Listener, Resizer.Listener,
+        SharedPreferences.OnSharedPreferenceChangeListener {
     private static final int CONTEXT = 200, SHOWN = 6, SHOWN_WORDS = 15;
     private static final double RESTORABLE = 8;  // seconds
     private static final int NONE = -1;
     private static final String COMMA = "cv", PERIOD = "bnm";  // flicked down from these letters
     private static final String TOP_ROW = "qwertyuiop";  // flicked up for digits
-    private static final float FLICK_ASIDE = 0.04f;  // of the width, how far flicks may be from a straight line
+    private static final float FLICK_ASIDE = 0.4f;  // of a key, how far flicks may be from a straight line
     private static final String EMOJIFY = "emojify";  // from x, instead of a mark
     private static final String PUNCTUATION = "?!'\"-:;@";  // on the period key
 
     private SwipeKeyboard incognito, keyboard;  // the latter is the former or that of Learned
     private int[] letters;
     private float[] bounds;
-    private float width;
+    private float width, keyWidth;
 
     private Settings settings;
     private Colors colors;
     private Clips clips;
     private Emoji emoji;
-    private LinearLayout column;  // what is visible
+    private FrameLayout column;  // what is visible
+    private LinearLayout line, body;  // the keyboard and what is next to it; the bar and the keys
+    private LinearLayout beside;  // buttons, if it is for one hand
+    private View below;
+    private Shape shape;
+    private float rowHeight;
+    private Resizer resizer;  // in front of it all, or null
+    private int heightBefore;  // of the column, for the app: it only moves when the keyboard has its new size
     private TopBar bar;
     private FlowBar flow;  // in the bar or in the space bar; null for the other kinds of bars
     private ImageView peckButton;
@@ -149,6 +158,11 @@ public final class KeyboardService extends InputMethodService
             readSettings();
             return;
         }
+        if (Shape.isPart(name)) {
+            settings = new Settings(this);
+            if (keys != null) applyShape(settings.shape(getResources().getDisplayMetrics()));
+            return;
+        }
         finishWord();
         readSettings();
         if (keys == null) return;
@@ -189,25 +203,105 @@ public final class KeyboardService extends InputMethodService
         }
         panel = null;
 
-        LinearLayout visible = new LinearLayout(this);
-        visible.setOrientation(LinearLayout.VERTICAL);
-        visible.setBackground(new Fabric(colors));
-        visible.setClipChildren(false);
-        visible.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, bar.height(getResources().getDisplayMetrics())));
-        visible.addView(area);
-        column = visible;
+        body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setClipChildren(false);
+        body.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0));
+        body.addView(area);
+        beside = new LinearLayout(this);
+        beside.setOrientation(LinearLayout.VERTICAL);
+        beside.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.round(64 * getResources().getDisplayMetrics().density));
+        beside.addView(bar.icon(R.drawable.to_side, R.string.other_side, () -> setShape(shape.withHand(shape.hand, !shape.left))), button);
+        beside.addView(bar.icon(R.drawable.resize, R.string.full_width, () -> setShape(shape.with(Shape.Kind.FULL))), button);
+        line = new LinearLayout(this);
+        line.setClipChildren(false);
+        line.addView(body, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        line.addView(beside, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0));
+        below = new View(this);
+        LinearLayout all = new LinearLayout(this);
+        all.setOrientation(LinearLayout.VERTICAL);
+        all.setClipChildren(false);
+        all.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        all.addView(below, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0));
+        column = new FrameLayout(this);
+        column.setBackground(new Fabric(colors));
+        column.setClipChildren(false);
+        column.addView(all, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        resizer = null;
         // The choices of a long press reach above it.
         FrameLayout root = new FrameLayout(this);
         root.setClipChildren(false);
-        root.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
-        leaveRoom(0);
+        root.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        applyShape(settings.shape(getResources().getDisplayMetrics()));
         return root;
+    }
+
+    // Its shape
+
+    private void applyShape(Shape to) {
+        shape = to;
+        DisplayMetrics screen = getResources().getDisplayMetrics();
+        rowHeight = to.rowHeight(settings.rows, screen);
+        boolean one = to.kind == Shape.Kind.ONE_HAND;
+        ((LinearLayout.LayoutParams) body.getLayoutParams()).weight = one ? to.hand : 100;
+        ((LinearLayout.LayoutParams) beside.getLayoutParams()).weight = one ? 100 - to.hand : 0;
+        beside.setVisibility(one ? View.VISIBLE : View.GONE);
+        beside.getChildAt(0).setScaleX(to.left ? 1 : -1);
+        if (line.indexOfChild(beside) != (to.left ? 1 : 0)) {
+            line.removeView(beside);
+            line.addView(beside, to.left ? 1 : 0);
+        }
+        bar.getLayoutParams().height = bar.height(screen, rowHeight);
+        below.getLayoutParams().height = Math.round(to.raise * screen.density);
+        keys.setSize(rowHeight, to.gapPart());
+        leaveRoom(search == null ? 0 : search.height);
+        for (View v : new View[] {body, beside, bar, below}) v.requestLayout();
+    }
+
+    /** From now on. It comes back as a change of the settings. */
+    private void setShape(Shape to) {
+        to.write(Settings.preferences(this));
+    }
+
+    private void toggleShape(Shape.Kind kind) {
+        closePanel();
+        setShape(shape.with(shape.kind == kind ? Shape.Kind.FULL : kind));
+    }
+
+    private void openResizer() {
+        endSearch();
+        finishWord();
+        closePanel();
+        heightBefore = column.getHeight();
+        resizer = new Resizer(this, colors, shape, settings.rows, this);
+        column.addView(resizer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // Or the window would change with every movement
+        ((View) column.getParent()).setMinimumHeight(getResources().getDisplayMetrics().heightPixels * 4 / 5);
+    }
+
+    private void closeResizer() {
+        if (resizer == null) return;
+        column.removeView(resizer);
+        resizer = null;
+        ((View) column.getParent()).setMinimumHeight(0);
+    }
+
+    @Override
+    public void onShape(Shape shape, boolean done) {
+        applyShape(shape);
+        if (done) setShape(shape);
+    }
+
+    @Override
+    public void onResized() {
+        closeResizer();
     }
 
     /** Two rows for choices. @param used what is there already, or a wide screen would be too low */
     private void leaveRoom(int used) {
         FrameLayout.LayoutParams place = (FrameLayout.LayoutParams) column.getLayoutParams();
-        place.topMargin = Math.max(Math.round(2 * settings.rowHeight(getResources().getDisplayMetrics())) - used, 0);
+        place.topMargin = Math.max(Math.round(2 * rowHeight) - used, 0);
         column.setLayoutParams(place);
     }
 
@@ -218,6 +312,7 @@ public final class KeyboardService extends InputMethodService
         int[] at = new int[2];
         column.getLocationInWindow(at);
         insets.contentTopInsets = insets.visibleTopInsets = at[1];
+        if (resizer != null) insets.contentTopInsets += column.getHeight() - heightBefore;
         insets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE;
     }
 
@@ -241,6 +336,7 @@ public final class KeyboardService extends InputMethodService
         useKeyboard((info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0);
         endChoices();
         closePanel();
+        closeResizer();
         setPecking(address ? peckAddress : settings.peck);
         boolean wanted = (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)) != 0;
         capitals = !address && search == null && (settings.capitals.equals("always") && text || settings.capitals.equals("field") && wanted);
@@ -852,6 +948,9 @@ public final class KeyboardService extends InputMethodService
         });
         tiles.add(R.drawable.speed, R.string.speed_button, settings.speed, () -> Settings.set(this, Settings.SPEED, !settings.speed));
         tiles.add(R.drawable.compact, R.string.compact_button, settings.compact, () -> Settings.set(this, Settings.COMPACT, !settings.compact));
+        tiles.add(R.drawable.one_hand, R.string.one_hand, shape.kind == Shape.Kind.ONE_HAND, () -> toggleShape(Shape.Kind.ONE_HAND));
+        tiles.add(R.drawable.split, R.string.split, shape.kind == Shape.Kind.SPLIT, () -> toggleShape(Shape.Kind.SPLIT));
+        tiles.add(R.drawable.resize, R.string.resize, false, this::openResizer);
         tiles.add(R.drawable.words, R.string.my_words, false, () -> open(WordsActivity.class));
         tiles.add(R.drawable.settings, R.string.settings, false, () -> open(SettingsActivity.class));
         tiles.add(R.drawable.keyboard, R.string.other_keyboard, false, () -> getSystemService(InputMethodManager.class).showInputMethodPicker());
@@ -963,7 +1062,7 @@ public final class KeyboardService extends InputMethodService
         closePanel();
         finishWord();
         search = new EmojiSearch(this, settings, colors, emoji, this);
-        column.addView(search, 0);
+        body.addView(search, 0);
         leaveRoom(search.height);
         start(search.info);
     }
@@ -994,7 +1093,7 @@ public final class KeyboardService extends InputMethodService
         if (search == null) return;
         typed = new Suggestion[0];
         waiting.clear();
-        column.removeView(search);
+        body.removeView(search);
         leaveRoom(0);
         search = null;
     }
@@ -1039,10 +1138,11 @@ public final class KeyboardService extends InputMethodService
     // Keys
 
     @Override
-    public void onLayout(int[] letters, float[] bounds, float width) {
+    public void onLayout(int[] letters, float[] bounds, float width, float keyWidth) {
         this.letters = letters;
         this.bounds = bounds;
         this.width = width;
+        this.keyWidth = keyWidth;
         keyboard.setLayout(letters, bounds, width);
         if (misreadings != null) misreadings.setLayout(letters, bounds, width);
         if (settings.compact) keys.post(this::placeFlow);  // this may be in the middle of a layout
@@ -1105,11 +1205,11 @@ public final class KeyboardService extends InputMethodService
                 keyboard.move(pointer, x, y, time);
                 double way = strokes.move(pointer, x, y, time);
                 if (emojify(pointer) || startFlick(pointer, x, y)) return;
-                if (!plain && way > width / 10 && flickOf(pointer).isEmpty()) slide(pointer);
+                if (!plain && way > keyWidth && flickOf(pointer).isEmpty()) slide(pointer);
             } else if (action == KeyboardView.Action.UP && isFlicked(pointer)) {
                 typeFlick(pointer);
                 return;
-            } else if (action == KeyboardView.Action.UP && strokes.move(pointer, x, y, time) > width / 10 && !plain) {  // so it was no flick
+            } else if (action == KeyboardView.Action.UP && strokes.move(pointer, x, y, time) > keyWidth && !plain) {  // so it was no flick
                 slide(pointer);
                 onLetters(action, pointer, x, y, time);
                 return;
@@ -1152,7 +1252,7 @@ public final class KeyboardService extends InputMethodService
                     return;
                 }
                 strokes.up(pointer, x, y, time);
-                if (pointer == quote && typed.length == 0 && Math.hypot(x - quoteX, y - quoteY) < width * 0.04f) {
+                if (pointer == quote && typed.length == 0 && Math.hypot(x - quoteX, y - quoteY) < keyWidth * 0.4f) {
                     keyboard.cancel(pointer);
                     if (!keyboard.isTouching()) {
                         typeSymbol("'");
@@ -1180,7 +1280,7 @@ public final class KeyboardService extends InputMethodService
 
     /** What the finger stands for if it goes on straight down, or "". */
     private String markBelow(int pointer) {
-        if (!settings.flicks && !settings.emojify || plain || numeric || !strokes.goesStraight(pointer, false, width * FLICK_ASIDE)) return "";
+        if (!settings.flicks && !settings.emojify || plain || numeric || !strokes.goesStraight(pointer, false, keyWidth * FLICK_ASIDE)) return "";
         float[] start = strokes.start(pointer);
         int key = keyAt(start[0], start[1]);
         if (key >= 0 && letters[key] == 'x') return settings.emojify && !address && search == null ? EMOJIFY : "";
@@ -1189,7 +1289,7 @@ public final class KeyboardService extends InputMethodService
 
     /** The digit and the symbols above a letter of the top row. Nothing else is there, so no swipe goes that way. */
     private String marksAbove(int pointer) {
-        if (!strokes.goesStraight(pointer, true, width * FLICK_ASIDE)) return "";
+        if (!strokes.goesStraight(pointer, true, keyWidth * FLICK_ASIDE)) return "";
         float[] start = strokes.start(pointer);
         int key = keyAt(start[0], start[1]), column = key < 0 ? -1 : TOP_ROW.indexOf(letters[key]);
         return column < 0 ? "" : SwipeKeyboard.topRowSymbols(column);
@@ -1614,7 +1714,7 @@ public final class KeyboardService extends InputMethodService
                 // Not up, because that may go on to the left, for whole words.
                 float down = y - backspaceY;
                 if (settings.flicks && !erased && !plain && !numeric && down > keys.getHeight() / 8f && down > 1.5f * Math.abs(x - backspaceX)
-                        && startFlick(pointer, keys.getWidth() - width * 0.075f, backspaceY, true, 0, "!", x, y)) {
+                        && startFlick(pointer, keys.getWidth() - 0.75f * keyWidth, backspaceY, true, 0, "!", x, y)) {
                     keyboard.backspaceCancel();
                     erased = true;
                 }

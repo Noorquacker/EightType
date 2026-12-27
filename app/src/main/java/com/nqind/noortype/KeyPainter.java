@@ -67,14 +67,14 @@ final class KeyPainter {
         line.setStyle(Paint.Style.STROKE);
     }
 
-    /** @param row the height of one */
-    void set(List<KeyBox> keys, int width, int height, float row, int enterIcon) {
+    /** @param key the width of a letter @param row the height of one */
+    void set(List<KeyBox> keys, int width, int height, float key, float row, int enterIcon) {
         this.keys = keys;
         this.width = width;
         this.height = height;
         this.row = row;
         this.enterIcon = enterIcon;
-        size = Math.min(row, width * 0.13f);
+        size = Math.min(row, key * 1.3f);
         mesh = KeyMesh.POSSIBLE ? new KeyMesh(keys, unit) : null;
         shapes = null;
         Arrays.fill(labels, null);

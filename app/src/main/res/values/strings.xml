@@ -139,6 +139,15 @@
     <string name="brightness">Brightness</string>
     <string name="opacity">Opacity</string>
     <string name="accent">Color of the ready-made themes</string>
+    <string name="layout">Layout</string>
+    <string name="wide_layout">Layout in landscape</string>
+    <string name="layout_about">%s. To drag it to size, open the menu of the keyboard, and then Resize</string>
+    <string name="full_width">Full width</string>
+    <string name="one_hand">One hand</string>
+    <string name="split">Split</string>
+    <string name="resize">Resize</string>
+    <string name="reset">Reset</string>
+    <string name="other_side">To the other side</string>
     <string name="height">Height of the keys</string>
     <string name="number_row">Number row</string>
     <string name="speed">Typing speed in the space bar</string>

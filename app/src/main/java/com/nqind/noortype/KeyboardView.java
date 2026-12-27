@@ -18,7 +18,8 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
 
     /** Times in seconds, on the clock of {@code System.currentTimeMillis()}. */
     interface Listener {
-        void onLayout(int[] letters, float[] bounds, float width);
+        /** @param keyWidth of a letter */
+        void onLayout(int[] letters, float[] bounds, float width, float keyWidth);
 
         void onLetters(Action action, int pointer, float x, float y, double time);
 
@@ -95,7 +96,9 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private final Settings settings;
     private Colors colors;
     private final Feedback feedback;
-    private float rowHeight;  // if it is not the usual one
+    private float rowHeight;
+    private float gapPart;  // of the width, in the middle of a split keyboard
+    private float key;  // the width of a letter
     private Shift shift = Shift.NONE;
     private boolean pecking;
     private double lastFrame;
@@ -123,9 +126,14 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         this.listener = listener;
     }
 
-    /** For a smaller picture of it */
-    void setRowHeight(float height) {
-        rowHeight = height;
+    /** @param gapPart what a gap in the middle takes of the width, from 0 to 1 */
+    void setSize(float rowHeight, float gapPart) {
+        if (this.rowHeight == rowHeight && this.gapPart == gapPart) return;
+        boolean moved = this.gapPart != gapPart;
+        this.rowHeight = rowHeight;
+        this.gapPart = gapPart;
+        requestLayout();
+        if (moved) arrange();
     }
 
     void setColors(Colors colors) {
@@ -226,7 +234,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
-        setMeasuredDimension(width, Math.round(rows() * (rowHeight > 0 ? rowHeight : settings.rowHeight(getResources().getDisplayMetrics()))));
+        setMeasuredDimension(width, Math.round(rows() * rowHeight));
     }
 
     @Override
@@ -238,7 +246,9 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         if (getWidth() == 0) return;
         keys = new ArrayList<>();
         boolean digits = settings.numberRow && page == Page.LETTERS;  // the other pages have their own
-        float key = getWidth() / 10f, row = getHeight() / (digits ? 5f : 4f), top = digits ? row : 0;
+        // Everything is placed without the gap first. The number pad has no halves.
+        float gap = page == Page.NUMBERS ? 0 : getWidth() * gapPart, wide = getWidth() - gap, row = getHeight() / (digits ? 5f : 4f), top = digits ? row : 0;
+        key = wide / 10;
         if (digits) addRow(DIGITS, 0, 0, key, row);
         if (page == Page.NUMBERS) {
             arrangeNumbers(key, top, row);
@@ -268,10 +278,11 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
                 add(Kind.NUMBERS, "", side, bottom, key, row);
                 add(Kind.SPACE, "", side + key, bottom, 6 * key, row);
             }
-            add(Kind.BACKSPACE, "", getWidth() - side, top + 2 * row, side, row);
-            add(Kind.ENTER, enterLabel, getWidth() - side, bottom, side, row);
+            add(Kind.BACKSPACE, "", wide - side, top + 2 * row, side, row);
+            add(Kind.ENTER, enterLabel, wide - side, bottom, side, row);
         }
-        float unit = Math.min(getWidth() / 540f, row / 92);  // the latter for wide screens, where rows are low
+        if (gap > 0) for (KeyBox b : keys) moveApart(b, top + 2 * row, gap);
+        float unit = Math.min(key / 54, row / 92);  // the latter for wide screens, where rows are low
         if (painter == null || painter.unit != unit) {
             rainbow = colors.rainbow ? new Rainbow(unit) : null;
             painter = new KeyPainter(getContext(), settings, colors, unit, rainbow);
@@ -280,7 +291,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             traces = new FingerPainter(settings, colors, painter, rainbow);
             curve = new WordCurve(settings, colors, painter.unit, rainbow);
         }
-        painter.set(keys, getWidth(), getHeight(), row, enterIcon);
+        painter.set(keys, getWidth(), getHeight(), key, row, enterIcon);
         curve.set(keys);
         invalidate();
 
@@ -296,15 +307,22 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             bounds[4 * i + 2] = b.bounds.right;
             bounds[4 * i + 3] = b.bounds.bottom;
         }
-        listener.onLayout(letters, bounds, getWidth());
+        listener.onLayout(letters, bounds, getWidth(), key);
+    }
+
+    /** The right half goes to the right, and the space bar gets longer. @param lowest where the last row of letters begins */
+    private void moveApart(KeyBox b, float lowest, float gap) {
+        boolean inLowest = page == Page.LETTERS && Math.abs(b.bounds.top - lowest) < 1;
+        if (b.kind == Kind.SPACE) b.bounds.right += gap;
+        else if (b.bounds.centerX() > (inLowest ? 6.5f : 5.3f) * key) b.bounds.offset(gap, 0);  // N is for the right thumb, B and G for the left one
     }
 
     private void arrangeLetters(float key, float top, float row) {
         for (int r = 0; r < 3; ++r) {
-            float x = (getWidth() - LETTERS[r].length() * key) / 2;
-            if (LETTERS[r].endsWith("'")) x = getWidth() - (LETTERS[r].length() - 1 + APOSTROPHE) * key;
+            float x = (10 - LETTERS[r].length()) * key / 2;
+            if (LETTERS[r].endsWith("'")) x = (10 - LETTERS[r].length() + 1 - APOSTROPHE) * key;
             for (int i = 0; i < LETTERS[r].length(); ++i, x += key) {
-                KeyBox b = new KeyBox(Kind.TEXT, LETTERS[r].substring(i, i + 1), true, new RectF(x, top + r * row, Math.min(x + key, getWidth()), top + (r + 1) * row));
+                KeyBox b = new KeyBox(Kind.TEXT, LETTERS[r].substring(i, i + 1), true, new RectF(x, top + r * row, Math.min(x + key, 10 * key), top + (r + 1) * row));
                 if (r == 0 && settings.hints && !settings.numberRow) b.hint = DIGITS.substring(i, i + 1);
                 keys.add(b);
             }
@@ -348,7 +366,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
 
     private RectF speedBounds(KeyBox space) {
         RectF all = space.bounds;
-        return settings.compact ? new RectF(all.left, all.top, all.left + 1.3f * getWidth() / 10, all.bottom) : all;
+        return settings.compact ? new RectF(all.left, all.top, all.left + 1.3f * key, all.bottom) : all;
     }
 
     private KeyBox find(float x, float y) {
@@ -461,7 +479,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         } else if (b.kind == Kind.TEXT) {
             listener.onSymbol(action, pointer, b.text, x, y, time);
         } else if (b.kind == Kind.BACKSPACE) {
-            listener.onBackspace(action, pointer, x, y, getWidth() / 10f);
+            listener.onBackspace(action, pointer, x, y, key);
         } else if (b.kind == Kind.SPACE && dragSpace(finger, action, x, y) || b.kind == Kind.SYMBOLS && flickSymbols(finger, action, pointer, x, y, time)) {
             return;
         } else if (b.kind == Kind.ENTER && action == Action.DOWN) {
@@ -554,7 +572,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             }
             if (action != Action.MOVE || Math.max(across, along) <= SLIDE) return false;
         }
-        listener.onCursor(finger.dragged ? action : Action.DOWN, x, y, getWidth() / 10f, getHeight() / rows());
+        listener.onCursor(finger.dragged ? action : Action.DOWN, x, y, key, getHeight() / rows());
         finger.dragged = true;
         return true;
     }

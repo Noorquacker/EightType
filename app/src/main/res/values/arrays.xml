@@ -12,4 +12,6 @@
     <string-array name="bars_values" translatable="false"><item>flow</item><item>slots</item><item>list</item></string-array>
     <string-array name="curves"><item>Colorful</item><item>One color</item><item>Thin</item><item>Off</item></string-array>
     <string-array name="curves_values" translatable="false"><item>colorful</item><item>plain</item><item>thin</item><item>off</item></string-array>
+    <string-array name="layouts"><item>@string/full_width</item><item>@string/one_hand</item><item>@string/split</item></string-array>
+    <string-array name="layouts_values" translatable="false"><item>full</item><item>one_hand</item><item>split</item></string-array>
 </resources>

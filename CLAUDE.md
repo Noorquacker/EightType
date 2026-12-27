@@ -41,6 +41,7 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
 | `app/.../Strokes.java`, `Misreadings.java` | Touches of the word being typed; those of words that were corrected, in a file if the user wants |
 | `app/.../Theme.java`, `Themes.java`, `Colors.java` | A theme as data and as text; the ready-made ones and those of the user; what is drawn with, after the settings had their say |
 | `app/.../ThemesActivity.java`, `ThemeActivity.java`, `ThemePreview.java`, `ColorPicker.java` | Choosing and changing themes, with the real `KeyboardView` as the picture |
+| `app/.../Shape.java`, `Resizer.java` | Size and layout: full, one hand, split, for upright and wide screens; the handles to drag it. `KeyboardService.applyShape()` |
 | `app/.../ShiftTaps.java` | What taps on shift do |
 | `app/.../Rainbow.java`, `Shimmer.java` | Moving colors of the rainbow theme; its curve, that glows and bursts into streaks |
 | `app/.../Speed.java` | Words per minute for the space bar |
@@ -72,6 +73,8 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
 - **The pause decides a lot.** Default 250 ms; the owner uses 90. Test with both. With 250, taps 180 ms apart are one word.
 - Flicks and long presses share one menu (`accents.rs`). What a flick from a letter offers is a text, the default first:
   `KeyboardService.flickOf()`. Only the top row has flicks up, because from the others that is a swipe ("lo").
+- On a split keyboard the engine gets to know where the keys really are. Hiding the gap from it was tried: words that one finger swipes across
+  it then come out right less often (73 % instead of 88 % with a gap of three keys). `--example swipe -- --random 2000 216` simulates a gap of four keys.
 - In peck mode, nothing is changed or added to what is typed: no spaces, no curly quotes, no period for two spaces. The owner wants that from Nintype 1.
 - Caps lock lasts until shift is tapped or the field changes. The engine forgets it with `setTextBefore()`, so call `tellBefore()` instead.
 - A theme of the user is a setting named `theme/` and its name, with the text as the value. A new part of a theme is a line in `Theme.Part`,

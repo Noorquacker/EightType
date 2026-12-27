@@ -26,6 +26,8 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
   B, N or M for a period, from C or V for a comma, up from backspace for a question mark, down for an exclamation mark.
 - **It moves.** Keys lean toward the finger, their edges light up, fingers leave a trail and rings, and the word is drawn as a curve through
   its letters. Each of these has its strength, or can be off.
+- **As large as you like, and where your thumbs are.** Drag the keyboard to size, move it to one side for one hand, or split it for two thumbs.
+  Upright and landscape each have their own layout.
 - **Themes of your own.** Take one of the ready-made ones and change its colors, corners, gaps, edges and stripes, with the keyboard right
   above it to try. One for light and one for dark mode, if you want, and they can be shared as text.
 - **Settings that show at once** on the keyboard: height, number row, vibration and more.
