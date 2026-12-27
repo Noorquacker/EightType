@@ -311,17 +311,10 @@ public final class KeyboardService extends InputMethodService
         keyboard.resetSpacing();
         CharSequence rest = field == null || plain ? null : field.getTextAfterCursor(CONTEXT, 0);
         String after = rest == null ? "" : rest.toString();
-        int end = 0;
-        while (end < after.length() && isPartOfWord(after.charAt(end))) ++end;
-        touchedBefore = before.substring(startOfWord(before));
-        touchedAfter = after.substring(0, end);
+        Characters.Word word = Characters.lastWord(before);
+        touchedBefore = word == null ? "" : before.substring(word.start);
+        touchedAfter = word != null && word.emoji ? "" : after.substring(0, Characters.endOfLetters(after));
         show();
-    }
-
-    private static int startOfWord(String text) {
-        int start = text.length();
-        while (start > 0 && isPartOfWord(text.charAt(start - 1))) --start;
-        return start;
     }
 
     private static String tail(String text, int length) {
@@ -525,11 +518,11 @@ public final class KeyboardService extends InputMethodService
     private List<FlowBar.Column> columns() {
         List<FlowBar.Column> all = new ArrayList<>();
         int at = before.length(), line = before.lastIndexOf('\n') + 1;
-        while (at > line && all.size() < SHOWN_WORDS) {
-            int end = at;
-            while (end > line && !isPartOfWord(before.charAt(end - 1))) --end;
+        List<Characters.Word> words = Characters.words(before.substring(line));
+        for (int i = words.size() - 1; at > line && all.size() < SHOWN_WORDS; --i) {
+            // What comes before the first word is behind an empty one.
+            int start = i < 0 ? line : line + words.get(i).start, end = i < 0 ? line : line + words.get(i).end;
             String after = before.substring(end, at);
-            int start = Math.max(startOfWord(before.substring(0, end)), line);
             String word = before.substring(start, end) + (at == before.length() && after.isEmpty() ? touchedAfter : "");
             int later = 0;
             for (FlowBar.Column c : all) if (c.word.equalsIgnoreCase(word)) ++later;
@@ -857,11 +850,11 @@ public final class KeyboardService extends InputMethodService
         goOn();
     }
 
-    /** After a change of how words are typed: the next one still gets its space. */
+    /** After an emoji or a change of how words are typed: the next one gets its space. */
     private void goOn() {
-        char last = before.isEmpty() ? ' ' : before.charAt(before.length() - 1);
-        boolean emoji = Character.isSurrogate(last) || last == '\ufe0f';
-        if (settings.autospace && (emoji || Character.isLetterOrDigit(last))) keyboard.expectSpace();
+        if (!settings.autospace || Characters.lastWord(before) == null) return;
+        keyboard.expectSpace();
+        show();
     }
 
     /** Any text that is not typed. */
@@ -990,7 +983,7 @@ public final class KeyboardService extends InputMethodService
         char last = before.isEmpty() ? ' ' : before.charAt(before.length() - 1);
         boolean apart = settings.autospace && !plain && (Character.isLetterOrDigit(last) || ".,!?".indexOf(last) >= 0);
         insert(apart ? " " + text : text);
-        if (settings.autospace) keyboard.expectSpace();
+        goOn();
     }
 
     @Override
@@ -1385,6 +1378,7 @@ public final class KeyboardService extends InputMethodService
         }
         apply(keyboard.insertSpace(before, now));
         if (before.endsWith(". ")) endSentence('.');
+        else show();
     }
 
     private void enter() {
@@ -1571,14 +1565,7 @@ public final class KeyboardService extends InputMethodService
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             return;
         }
-        int end = before.length(), start = end;
-        if (word) {
-            while (start > 0 && before.charAt(start - 1) == ' ') --start;
-            if (start > 0 && !isPartOfWord(before.charAt(start - 1))) --start;
-            else start = startOfWord(before.substring(0, start));
-        } else if (end > 0) {
-            start = Emoji.lastCharacter(before);
-        }
+        int end = before.length(), start = word ? Characters.beforeLastWord(before) : Characters.last(before);
         boolean last = word && !lastWord.isEmpty() && before.substring(start).trim().equals(lastWord);
         remove(end - start);
         if (last && recording()) misreadings.delete(lastWord, now);
@@ -1586,10 +1573,6 @@ public final class KeyboardService extends InputMethodService
         else keyboard.setTextBefore(before, now);
         lastWord = "";
         show();
-    }
-
-    private static boolean isPartOfWord(char c) {
-        return Character.isLetterOrDigit(c) || Character.isSurrogate(c) || c == '\'' || c == '’';
     }
 
     private void restore() {

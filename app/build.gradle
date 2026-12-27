@@ -46,6 +46,9 @@ android {
     sourceSets.main.jniLibs.srcDir "$buildDir/engine"
 }
 
+// Only for the tests, nothing of it is in the app
+dependencies { testImplementation 'junit:junit:4.13.2' }
+
 // The engine, for each kind of processor: the target of Rust, and how the NDK's compiler calls it
 def targets = [
         'arm64-v8a'  : ['aarch64-linux-android', 'aarch64-linux-android'],

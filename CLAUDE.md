@@ -37,6 +37,7 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
 | `app/.../WordPanel.java` | The menu of a held word: capitals, dictionary. `KeyboardService.openWord()` says what its buttons do |
 | `app/.../EmojiPanel.java`, `QuickEmoji.java`, `Blind.java` | All emoji; the recent ones while a finger is held; how the former slide over the keys |
 | `app/.../EmojiSearch.java`, `EmojiWords.java` | The search field above the keyboard and what it finds; which emoji fit a word |
+| `app/.../Characters.java` | What is one character and what is one word in the text: emoji of several parts, for the bar and backspace |
 | `app/.../Strokes.java`, `Misreadings.java` | Touches of the word being typed; those of words that were corrected, in a file if the user wants |
 | `app/.../Rainbow.java`, `Shimmer.java` | Moving colors of the rainbow theme; its curve, that glows and bursts into streaks |
 | `app/.../Speed.java` | Words per minute for the space bar |
@@ -50,6 +51,7 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
     cd engine && cargo fmt --check && cargo clippy --all-targets && cargo test
     cd engine && cargo run --release --example swipe -- --random 2000
     cd engine && cargo run --release --example replay -- misread-swipes.txt    # exported by the app
+    ./gradlew :app:testDebugUnitTest
     ./gradlew :app:assembleDebug
 
 The second one tells how many simulated swipes come out right, and how long a search takes.
@@ -91,7 +93,8 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
 
 ## Style
 
-Small files, plain Java and Rust. No libraries, except the `jni` crate. Comments say why, in simple words. Commit subjects are short and plain, details as a list.
+Small files, plain Java and Rust. No libraries, except the `jni` crate, and JUnit for tests. What needs no Android is in classes of its own and has
+tests in `app/src/test/`. Comments say why, in simple words. Commit subjects are short and plain, details as a list.
 No emojis in docs. Settings and strings in plain English.
 
 ## Release

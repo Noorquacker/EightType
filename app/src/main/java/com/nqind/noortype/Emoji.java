@@ -5,7 +5,6 @@ import android.content.SharedPreferences;
 import android.graphics.Paint;
 import android.icu.lang.UCharacter;
 import android.icu.lang.UProperty;
-import android.icu.text.BreakIterator;
 import android.os.Build;
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,7 +33,7 @@ final class Emoji {
             if (all != null) return all;
             Paint paint = new Paint();
             all = new ArrayList<>();
-            for (String s : split(text)) if (paint.hasGlyph(s)) all.add(s);
+            for (String s : Characters.split(text)) if (paint.hasGlyph(s)) all.add(s);
             text = null;
             return all;
         }
@@ -110,21 +109,5 @@ final class Emoji {
         if (rest < emoji.length() && emoji.charAt(rest) == '\ufe0f') ++rest;
         String out = emoji.substring(0, first) + new String(Character.toChars(0x1f3fb + tone - 1)) + emoji.substring(rest);
         return new Paint().hasGlyph(out) ? out : emoji;
-    }
-
-    /** Into what looks like single characters. */
-    static List<String> split(String text) {
-        List<String> out = new ArrayList<>();
-        BreakIterator breaks = BreakIterator.getCharacterInstance();
-        breaks.setText(text);
-        for (int from = breaks.first(), to = breaks.next(); to != BreakIterator.DONE; from = to, to = breaks.next()) out.add(text.substring(from, to));
-        return out;
-    }
-
-    /** Where the last of them starts. */
-    static int lastCharacter(String text) {
-        BreakIterator breaks = BreakIterator.getCharacterInstance();
-        breaks.setText(text);
-        return Math.max(breaks.preceding(text.length()), 0);
     }
 }
