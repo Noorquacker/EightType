@@ -76,8 +76,9 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
 - Flicks and long presses share one menu (`accents.rs`). What a flick from a letter offers is a text, the default first:
   `KeyboardService.flickOf()`. Only the top row has flicks up, because from the others that is a swipe ("lo").
 - With an `Arc`, everything goes on with straight rows: the pictures of the keys, `KeyBox.bounds`, the engine. `KeyMesh` bends what is drawn, and
-  `KeyboardView` straightens touches before anyone else gets them. Simulated swipes come out as well as without it (one finger 89.5 % and
-  89.6 %, two 92.0 % and 91.8 %). Keys with a `KeyBox.place` are not bent. What is drawn at a finger or a key is on the screen: `KeyBox.x`, `y`.
+  `KeyboardView` straightens touches before anyone else gets them. Simulated swipes come out as well as without it (one finger 89.3 % and
+  89.6 %, two 91.8 % both). The bend is that of Nintype 1, measured on its screen (`ArcTest`): keys stay upright, lower rows are only a bit shorter,
+  and the third next to the thumb hardly changes, as the thumb moves sideways too. Stronger was tried: "way too strong". Keys with a `KeyBox.place` are not bent. What is drawn at a finger or a key is on the screen: `KeyBox.x`, `y`.
 - On a split keyboard the engine gets to know where the keys really are. Hiding the gap from it was tried: words that one finger swipes across
   it then come out right less often (73 % instead of 88 % with a gap of three keys). `--example swipe -- --random 2000 216` simulates a gap of four keys.
 - In peck mode, nothing is changed or added to what is typed: no spaces, no curly quotes, no period for two spaces. The owner wants that from Nintype 1.

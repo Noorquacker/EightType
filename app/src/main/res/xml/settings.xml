@@ -28,6 +28,7 @@
         <ListPreference android:key="layout" android:title="@string/layout" android:summary="@string/layout_about" android:defaultValue="full" android:entries="@array/layouts" android:entryValues="@array/layouts_values" />
         <ListPreference android:key="wide_layout" android:title="@string/wide_layout" android:summary="%s" android:defaultValue="full" android:entries="@array/layouts" android:entryValues="@array/layouts_values" />
         <SwitchPreference android:key="arc" android:title="@string/arc" android:summary="@string/arc_about" android:defaultValue="true" />
+        <com.nqind.noortype.SliderPreference android:key="bend" android:dependency="arc" android:title="@string/bend" android:defaultValue="100" least="0" most="100" step="10" unit="%" />
         <com.nqind.noortype.SliderPreference android:key="height" android:title="@string/height" android:defaultValue="170" least="100" most="220" step="5" />
         <SwitchPreference android:key="numbers" android:title="@string/number_row" android:defaultValue="false" />
         <SwitchPreference android:key="speed" android:title="@string/speed" android:summary="@string/speed_about" android:defaultValue="false" />

@@ -12,6 +12,7 @@ final class Settings {
 
     final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, period, flicks, emojify;
     final boolean arc;  // for one hand
+    final float bend;  // of the arc, in rows
     /** Whether the words are in the space bar. In an arc, there is no room for them. */
     final boolean compact, compactWanted;
     final float pause, hold;  // seconds
@@ -64,6 +65,7 @@ final class Settings {
         upright = Shape.read(s, false);
         wide = Shape.read(s, true);
         arc = KeyMesh.POSSIBLE && s.getBoolean("arc", true);
+        bend = s.getInt("bend", 100) / 100f;
         compactWanted = s.getBoolean(COMPACT, false);
         compact = compactWanted && !(arc && shape(context.getResources().getDisplayMetrics()).kind == Shape.Kind.ONE_HAND);
         barHeight = s.getInt("bar_height", 100) / 100f;

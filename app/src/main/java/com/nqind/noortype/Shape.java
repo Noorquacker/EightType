@@ -8,7 +8,7 @@ final class Shape {
     enum Kind { FULL, ONE_HAND, SPLIT }
 
     private static final String WIDE = "wide_", KIND = "layout", HAND = "hand", LEFT = "hand_left", GAP = "gap", HEIGHT = "height", RAISE = "raise";
-    private static final int USUAL_HAND = 80, USUAL_GAP = 20, USUAL_WIDE_GAP = 35, USUAL_HEIGHT = 170, USUAL_WIDE_HEIGHT = 440;
+    private static final int USUAL_HAND = 85, USUAL_GAP = 20, USUAL_WIDE_GAP = 35, USUAL_HEIGHT = 170, USUAL_WIDE_HEIGHT = 440;
     private static final float HIGHEST = 0.44f;  // of an upright screen, for all rows together
 
     final boolean wide;

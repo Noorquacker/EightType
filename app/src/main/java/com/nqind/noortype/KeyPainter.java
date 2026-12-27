@@ -159,7 +159,7 @@ final class KeyPainter {
         Path band = new Path();
         for (int i = 0; i < 2 * BAND; ++i) {
             boolean back = i >= BAND;
-            arc.bend((back ? 2 * BAND - 1 - i : i) * width / (BAND - 1f), back ? top + row : top);
+            arc.bend((back ? 2 * BAND - 1 - i : i) * width / (BAND - 1f), back ? top + row : top, top + row / 2);
             if (i == 0) band.moveTo(arc.x, arc.y);
             else band.lineTo(arc.x, arc.y);
         }
@@ -234,7 +234,6 @@ final class KeyPainter {
 
     // Single keys
 
-    private final Matrix lean = new Matrix();
     private final RectF shape = new RectF(), stretched = new RectF();
 
     private void shape(RectF bounds, float smaller) {
@@ -343,20 +342,18 @@ final class KeyPainter {
         canvas.restore();
     }
 
-    /** The key will lean, but not what is on it: it is drawn so that it leans the other way around this point. */
+    /** The key slopes, but not what is on it: it is drawn so that it slopes the other way around this point. */
     private void upright(Canvas canvas, KeyBox k, float x, float y) {
         if (arc == null || k.place != null) return;
-        arc.bend(x, y);
+        float middle = k.bounds.centerY();
+        arc.bend(x, y, middle);
         float toX = arc.x, toY = arc.y;
-        arc.bend(x + 1, y);
-        float a = arc.x - toX, b = arc.y - toY;
-        arc.bend(x, y + 1);
-        lean.setValues(new float[] {a, arc.x - toX, 0, b, arc.y - toY, 0, 0, 0, 1});
-        if (!lean.invert(lean)) return;
-        lean.preScale(a, a);  // lower rows are narrower
-        lean.preTranslate(-x, -y);
-        lean.postTranslate(x, y);
-        canvas.concat(lean);
+        arc.bend(x + 1, y, middle);
+        float narrower = arc.x - toX, slope = arc.y - toY;
+        canvas.translate(x, y);
+        canvas.skew(0, -slope);
+        canvas.scale(1, narrower);  // the width already is
+        canvas.translate(-x, -y);
     }
 
     /** In the space bar, or a part of it: words per minute, and below that how long it has been. */

@@ -277,7 +277,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         // Everything is placed without the gap first. The number pad has no halves.
         float gap = page == Page.NUMBERS ? 0 : getWidth() * gapPart, wide = getWidth() - gap, row = getHeight() / (digits ? 5f : 4f), top = digits ? row : 0;
         key = wide / 10;
-        arc = thumb == 0 || page == Page.NUMBERS ? null : new Arc(thumb < 0, wide, top, row);
+        arc = thumb == 0 || page == Page.NUMBERS ? null : new Arc(thumb < 0, wide, top, row, settings.bend);
         if (digits) addRow(DIGITS, 0, 0, key, row);
         if (page == Page.NUMBERS) {
             arrangeNumbers(key, top, row);
@@ -353,16 +353,16 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
 
     /** The lowest row is not bent: near the thumb it stays, and what is far away is in the corner, one above the other. */
     private RectF place(KeyBox b, float row) {
-        float bottom = getHeight(), wide = 10 * key, near = 2.5f * key, narrow = Arc.SHORTER * wide;
+        float bottom = getHeight(), wide = 10 * key, near = 2.5f * key;
         boolean atLeft = b.bounds.centerX() < near;
         if (b.kind == Kind.SPACE) {
             // As far as there is some height
-            float far = narrow + (1 - Arc.SHORTER) * narrow, from = thumb > 0 ? far : b.bounds.left, to = thumb > 0 ? b.bounds.right : wide - far;
-            return new RectF(from, bottom - 0.6f * row, to, bottom);
+            arc.bend(thumb > 0 ? near : wide - near, bottom - 1.5f * row);
+            return new RectF(thumb > 0 ? arc.x : b.bounds.left, bottom - 0.6f * row, thumb > 0 ? b.bounds.right : arc.x, bottom);
         }
         if (atLeft == thumb < 0) return new RectF(b.bounds);
         boolean corner = b.bounds.width() > 1.2f * key;
-        float width = b.bounds.width(), left = atLeft ? 0 : wide - width;
+        float width = b.bounds.width() * (corner || atLeft ? 1 : 0.8f), left = atLeft ? 0 : wide - width;
         return new RectF(left, bottom - (corner ? 1 : 1.9f) * row, left + width, bottom - (corner ? 0 : row));
     }
 

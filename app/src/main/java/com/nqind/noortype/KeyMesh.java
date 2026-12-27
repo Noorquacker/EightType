@@ -48,7 +48,7 @@ final class KeyMesh {
         RectF p = key.place;
         for (int i = 0; i < POINTS * POINTS; ++i, at += 2) {
             if (p == null) {
-                arc.bend(still[at], still[at + 1]);
+                arc.bend(still[at], still[at + 1], key.bounds.centerY());
                 resting[at] = arc.x;
                 resting[at + 1] = arc.y;
                 continue;
