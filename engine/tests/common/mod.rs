@@ -79,13 +79,22 @@ pub fn key_center(letter: char) -> Vec2 {
     rows.iter().find_map(on).unwrap_or(vec2(270.0, 243.0)) // space bar
 }
 
+/// What the left thumb types on a split keyboard
+pub const LEFT_HALF: &str = "qwertasdfgzxcvb";
+
 /// Each finger visits its letters at the times they are due, and is down from its first to its last one.
 pub fn swipe(word: &str, style: Style) -> Vec<Event> {
+    swipe_split(word, style, 0.0)
+}
+
+/// The same with a gap in the middle of the keyboard
+pub fn swipe_split(word: &str, style: Style, gap: f32) -> Vec<Event> {
     let mut random = Random::new(style.seed);
     let mut stops = [Vec::new(), Vec::new()];
     for (i, letter) in word.chars().enumerate() {
-        let right = style.two_fingers && !"qwertasdfgzxcvb".contains(letter);
-        stops[usize::from(right)].push((i as f64 * style.letter_time, key_center(letter) + random.jitter(style.noise)));
+        let right = !LEFT_HALF.contains(letter);
+        let center = key_center(letter) + vec2(if right { gap } else { 0.0 }, 0.0);
+        stops[usize::from(right && style.two_fingers)].push((i as f64 * style.letter_time, center + random.jitter(style.noise)));
     }
     let mut out = Vec::new();
     for (finger, stops) in (0..).zip(&stops) {

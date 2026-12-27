@@ -259,6 +259,7 @@ impl Layout {
                 continue;
             }
             let first = keys.iter().position(KeyShape::is_letter);
+            let mut before: Option<usize> = None;
             if first.is_some() {
                 if first_letters == 0 {
                     first_letters = b.line;
@@ -271,6 +272,13 @@ impl Layout {
                 let added = b.add(k.left * scale.x, k.right * scale.x, letter);
                 if i == 0 && first == Some(0) {
                     added.find_left -= OVERSHOOT;
+                }
+                // What is in the middle of a split keyboard belongs to the keys next to it.
+                let (left, now) = (added.left, b.keys.len() - 1);
+                if let Some(last) = before.replace(now).filter(|&last| left - b.keys[last].right > 2) {
+                    let middle = (b.keys[last].right + left) / 2;
+                    b.keys[last].find_right = middle;
+                    b.keys[now].find_left = middle;
                 }
                 if first.is_none() || i + 1 != keys.len() || !k.is_letter() {
                     continue;

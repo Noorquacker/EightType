@@ -3,6 +3,7 @@
 //! ```text
 //! cargo run --release --example swipe -- hello keyboard     the best five candidates of each word
 //! cargo run --release --example swipe -- --random 1000      how many of 1000 words come out right, and how long that takes
+//! cargo run --release --example swipe -- --random 1000 216  the same with a gap in the middle, four keys wide
 //! ```
 
 #[path = "../tests/common/mod.rs"]
@@ -13,12 +14,34 @@ use std::time::Instant;
 use common::*;
 use noortype_engine::dictionary::Dictionary;
 use noortype_engine::engine::Engine;
-use noortype_engine::keys::qwerty;
+use noortype_engine::keys::{Geometry, KeyShape, Layout, qwerty};
 
 const WORDS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/main/assets/words.tsv");
 
 fn ms_since(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1000.0
+}
+
+/// Rows of keys as the app has them, with the letters of the right hand further to the right
+fn split(gap: f32) -> Geometry {
+    let shape = |letter: char, x: f32, y: f32, wide: f32| KeyShape {
+        letter,
+        left: x - wide / 2.0,
+        top: y - 27.0,
+        right: x + wide / 2.0,
+        bottom: y + 27.0,
+    };
+    let mut keys: Vec<KeyShape> = ('a'..='z')
+        .map(|c| {
+            let at = key_center(c);
+            shape(c, at.x + if LEFT_HALF.contains(c) { 0.0 } else { gap }, at.y, 54.0)
+        })
+        .collect();
+    keys.push(shape('\'', 523.0 + gap, 135.0, 33.0));
+    keys.push(shape('\0', 40.0, 189.0, 80.0));
+    keys.push(shape('\0', 500.0 + gap, 189.0, 80.0));
+    keys.push(KeyShape { letter: ' ', left: 189.0, top: 216.0, right: 405.0 + gap, bottom: 270.0 });
+    Layout::new(&keys, 540.0 + gap).geometry
 }
 
 fn main() -> std::io::Result<()> {
@@ -42,13 +65,17 @@ fn main() -> std::io::Result<()> {
     }
 
     let plain: Vec<&str> = words.words().iter().map(|w| w.text.as_str()).filter(|w| w.bytes().all(|c| c.is_ascii_lowercase())).collect();
+    let gap: f32 = args.get(2).and_then(|n| n.parse().ok()).unwrap_or(0.0);
+    if gap > 0.0 {
+        engine.set_keyboard(split(gap));
+    }
     let mut random = Random::new(1);
     let count = args.get(1).and_then(|n| n.parse().ok()).unwrap_or(1000);
     let sample: Vec<&str> = (0..count).map(|_| plain[random.below(plain.len())]).collect();
     for (name, style) in [("one finger", ONE_FINGER), ("two fingers", TWO_FINGERS), ("two fingers, fast", FAST), ("taps", TAPS)] {
         let (mut first, mut among_three, mut touches, mut times) = (0, 0, 0.0, Vec::new());
         for (word, seed) in sample.iter().zip(1..) {
-            let events = swipe(word, Style { seed, ..style });
+            let events = swipe_split(word, Style { seed, ..style }, gap);
             let start = Instant::now();
             perform(&mut engine, &events, 0.0);
             touches += ms_since(start);
