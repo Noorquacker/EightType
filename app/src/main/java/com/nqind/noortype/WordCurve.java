@@ -85,7 +85,7 @@ final class WordCurve {
     void swipe(String text) {
         forgetStrokes();
         for (char c : text.toCharArray()) {
-            RectF key = find(c).bounds;
+            RectF key = find(c, 0).bounds;
             if (word.way.isEmpty()) word.way.moveTo(key.centerX(), key.centerY());
             else word.way.lineTo(key.centerX(), key.centerY());
         }
@@ -116,17 +116,25 @@ final class WordCurve {
         trace(next);
     }
 
-    private KeyBox find(char c) {
+    /** A split keyboard has some twice. @param near the one to be preferred */
+    private KeyBox find(char c, float near) {
         String plain = Normalizer.normalize(String.valueOf(c == '\u2019' ? '\'' : Character.toLowerCase(c)), Normalizer.Form.NFD);
-        for (KeyBox k : keys) if (k.isLetter() && k.text.charAt(0) == plain.charAt(0)) return k;
-        return null;
+        KeyBox best = null;
+        for (KeyBox k : keys) {
+            if (!k.isLetter() || k.text.charAt(0) != plain.charAt(0)) continue;
+            if (best == null || Math.abs(k.bounds.centerX() - near) < Math.abs(best.bounds.centerX() - near)) best = k;
+        }
+        return best;
     }
 
     /** A smooth line. The color changes halfway between two letters. */
     private void trace(Word w) {
         List<float[]> stops = new ArrayList<>();
+        float[] start = new float[2];
+        measure.setPath(w.way, false);
+        measure.getPosTan(0, start, null);
         for (char c : w.text.toCharArray()) {
-            KeyBox k = find(c);
+            KeyBox k = find(c, stops.isEmpty() ? start[0] : stops.get(stops.size() - 1)[0]);
             if (k != null) stops.add(new float[] {k.bounds.centerX(), k.bounds.centerY()});
         }
         if (stops.size() < 2) return;

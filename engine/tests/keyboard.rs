@@ -20,6 +20,10 @@ fn split_keyboard(words: &str, gap: f32) -> Keyboard {
             keys.push(KeyShape { letter, left, top: y, right: left + 54.0, bottom: y + 54.0 });
         }
     }
+    if gap > 0.0 {
+        let left = 297.0 + gap; // both thumbs have a B
+        keys.push(KeyShape { letter: 'b', left, top: 162.0, right: left + 54.0, bottom: 216.0 });
+    }
     keys.push(KeyShape { letter: ' ', left: 135.0, top: 216.0, right: 405.0 + gap, bottom: 270.0 });
     let mut k = Keyboard::new(words);
     k.composer.options.auto_capitals = false;
@@ -42,9 +46,11 @@ fn a_split_keyboard_types_the_same() {
         }
     }
     // Taps in the gap are for the key that is nearer.
-    for (x, letter) in [(290.0, "t"), (370.0, "t"), (386.0, "y"), (470.0, "y")] {
-        k.touch(Touch::Down, 1, vec2(x, 81.0), 20.0);
-        k.touch(Touch::Up, 1, vec2(x, 81.0), 20.05);
+    let gap_taps = [(290.0, 81.0, "t"), (370.0, 81.0, "t"), (386.0, 81.0, "y"), (470.0, 81.0, "y")];
+    let both = [(324.0, 189.0, "b"), (540.0, 189.0, "b"), (594.0, 189.0, "n")];
+    for (x, y, letter) in gap_taps.into_iter().chain(both) {
+        k.touch(Touch::Down, 1, vec2(x, y), 20.0);
+        k.touch(Touch::Up, 1, vec2(x, y), 20.05);
         assert_eq!(k.composer.suggestions(1, 21.0).first().map(|s| s.text.as_str()), Some(letter), "at {x}");
         k.composer.engine.clear();
     }

@@ -282,6 +282,8 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             add(Kind.ENTER, enterLabel, wide - side, bottom, side, row);
         }
         if (gap > 0) for (KeyBox b : keys) moveApart(b, top + 2 * row, gap);
+        // It is in the middle, so either thumb may want it.
+        if (page == Page.LETTERS && gap > 1.1f * key) keys.add(new KeyBox(Kind.TEXT, "b", true, new RectF(5.5f * key + gap, top + 2 * row, 6.5f * key + gap, top + 3 * row)));
         float unit = Math.min(key / 54, row / 92);  // the latter for wide screens, where rows are low
         if (painter == null || painter.unit != unit) {
             rainbow = colors.rainbow ? new Rainbow(unit) : null;
@@ -314,7 +316,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private void moveApart(KeyBox b, float lowest, float gap) {
         boolean inLowest = page == Page.LETTERS && Math.abs(b.bounds.top - lowest) < 1;
         if (b.kind == Kind.SPACE) b.bounds.right += gap;
-        else if (b.bounds.centerX() > (inLowest ? 6.5f : 5.3f) * key) b.bounds.offset(gap, 0);  // N is for the right thumb, B and G for the left one
+        else if (b.bounds.centerX() > (inLowest ? 6.5f : 5.3f) * key) b.bounds.offset(gap, 0);  // G and B are for the left thumb
     }
 
     private void arrangeLetters(float key, float top, float row) {
