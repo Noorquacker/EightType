@@ -34,6 +34,7 @@ final class KeyPainter {
 
     private List<KeyBox> keys;
     private int width, height;
+    private float row;
     final float unit;
     private final float gap;  // around the shape of a key
     private final float corner;
@@ -59,8 +60,8 @@ final class KeyPainter {
         this.colors = colors;
         this.rainbow = rainbow;
         this.unit = unit;
-        gap = (colors.classic ? 3 : 2.2f) * unit;
-        corner = (colors.classic ? 8 : colors.rainbow ? 9 : 6.5f) * unit;
+        gap = colors.gap * unit;
+        corner = colors.corner * unit;
         label.setTextAlign(Paint.Align.CENTER);
         label.setTypeface(settings.typeface(context));
         line.setStyle(Paint.Style.STROKE);
@@ -71,6 +72,7 @@ final class KeyPainter {
         this.keys = keys;
         this.width = width;
         this.height = height;
+        this.row = row;
         this.enterIcon = enterIcon;
         size = Math.min(row, width * 0.13f);
         mesh = KeyMesh.POSSIBLE ? new KeyMesh(keys, unit) : null;
@@ -101,13 +103,11 @@ final class KeyPainter {
             shapes = picture();
             Canvas canvas = new Canvas(shapes);
             for (KeyBox k : keys) {
-                boolean lowest = colors.rainbow && k.bounds.bottom > height - 1;  // without shapes there
-                int color = !lowest && (k.kind == KeyBox.Kind.TEXT || k.kind == KeyBox.Kind.SPACE) ? colors.key : colors.special;
-                if (colors.classic) fill.setShader(new LinearGradient(0, k.bounds.top, 0, k.bounds.bottom, colors.key, colors.special, Shader.TileMode.CLAMP));
-                if (color != colors.background) drawShape(canvas, k.bounds, colors.classic && color != 0 ? 0xff000000 : color);
-                fill.setShader(null);
+                boolean usual = k.kind == KeyBox.Kind.TEXT || k.kind == KeyBox.Kind.SPACE, bare = colors.bareBottom && k.bounds.bottom > height - 1;
+                if (!bare) drawKey(canvas, k.bounds, usual ? colors.key : colors.special, usual ? colors.keyBottom : colors.specialBottom);
                 if (k.kind == KeyBox.Kind.SPACE && !settings.borders && !settings.speed && !settings.compact) drawSpace(canvas, k.bounds);
-                if (pecking) drawOutline(canvas, k.bounds, colors.outline, 2);
+                int outline = pecking ? colors.outline : bare ? 0 : colors.slideOutline;
+                if (outline >>> 24 > 0) drawOutline(canvas, k.bounds, outline, 2);
             }
             shapesPaint = KeyMesh.paint(shapes);
         }
@@ -123,6 +123,10 @@ final class KeyPainter {
     /** What is under the curve of the word: call this before drawLabels(). */
     void drawShapes(Canvas canvas, Pulls pulls) {
         drawPictures();
+        if (colors.stripe >>> 24 > 0) {
+            fill.setColor(colors.stripe);
+            for (float y = row; y < height - 1; y += 2 * row) canvas.drawRect(0, y, width, y + row, fill);
+        }
         boolean bent = isBent(canvas, pulls);
         if (bent) mesh.bend(pulls, settings.jiggle, settings.sink);
         if (bent) mesh.draw(canvas, shapesPaint);
@@ -206,6 +210,19 @@ final class KeyPainter {
     private void shape(RectF bounds, float smaller) {
         shape.set(bounds);
         shape.inset(gap + smaller, gap + smaller);
+    }
+
+    private void drawKey(Canvas canvas, RectF bounds, int top, int bottom) {
+        if ((top | bottom) >>> 24 == 0) return;
+        if (top != bottom) fill.setShader(new LinearGradient(0, bounds.top, 0, bounds.bottom, top, bottom, Shader.TileMode.CLAMP));
+        drawShape(canvas, bounds, top != bottom ? 0xff000000 : top);
+        fill.setShader(null);
+        if (colors.shine == 0 && colors.shadow == 0) return;
+        // As if the key was raised, and lit from above
+        int[] edge = {Math.round(255 * colors.shine) << 24 | 0xffffff, 0x00ffffff, 0, Math.round(255 * colors.shadow) << 24};
+        line.setShader(new LinearGradient(0, bounds.top + gap, 0, bounds.bottom - gap, edge, new float[] {0, 0.3f, 0.7f, 1}, Shader.TileMode.CLAMP));
+        drawOutline(canvas, bounds, 0xff000000, 2);
+        line.setShader(null);
     }
 
     void drawShape(Canvas canvas, RectF bounds, int color) {

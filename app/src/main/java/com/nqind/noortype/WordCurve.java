@@ -81,6 +81,17 @@ final class WordCurve {
         word.way.addPath(path);
     }
 
+    /** As if a finger had gone from key to key. */
+    void swipe(String text) {
+        forgetStrokes();
+        for (char c : text.toCharArray()) {
+            RectF key = find(c).bounds;
+            if (word.way.isEmpty()) word.way.moveTo(key.centerX(), key.centerY());
+            else word.way.lineTo(key.centerX(), key.centerY());
+        }
+        word.slid = true;
+    }
+
     void forgetStrokes() {
         word.way.reset();
         word.slid = false;

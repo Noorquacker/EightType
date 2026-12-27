@@ -40,6 +40,8 @@ public final class SettingsActivity extends Activity {
             getPreferenceManager().setSharedPreferencesName("settings");
             addPreferencesFromResource(R.xml.settings);
             findPreference("words").setIntent(new Intent(getActivity(), WordsActivity.class));
+            findPreference("themes").setIntent(new Intent(getActivity(), ThemesActivity.class));
+            findPreference("night_themes").setIntent(new Intent(getActivity(), ThemesActivity.class).putExtra(ThemesActivity.NIGHT, true));
             findPreference("misread_file").setOnPreferenceClickListener(p -> {
                 askAboutMisread();
                 return true;
@@ -63,6 +65,9 @@ public final class SettingsActivity extends Activity {
             SharedPreferences all = getPreferenceManager().getSharedPreferences();
             all.registerOnSharedPreferenceChangeListener(switched);
             findPreference("period").setEnabled(all.getBoolean(Settings.COMPACT, false));  // the opposite of what android:dependency does there
+            Settings settings = new Settings(getActivity());
+            findPreference("themes").setSummary(Themes.title(getActivity(), settings.theme));
+            findPreference("night_themes").setSummary(settings.nightTheme.isEmpty() ? getString(R.string.same_theme) : Themes.title(getActivity(), settings.nightTheme));
             countMisread();
             Handler here = new Handler(Looper.getMainLooper());
             changes = new FileObserver(getActivity().getFilesDir().getPath(), FileObserver.CLOSE_WRITE | FileObserver.DELETE) {

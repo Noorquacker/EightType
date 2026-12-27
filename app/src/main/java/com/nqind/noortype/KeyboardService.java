@@ -135,7 +135,7 @@ public final class KeyboardService extends InputMethodService
 
     private void readSettings() {
         settings = new Settings(this);
-        colors = new Colors(this, settings);
+        colors = new Colors(Themes.current(this, settings), settings);
         clips.setOn(settings.clipboard);
         if (!settings.misread) misreadings = null;
         else if (misreadings == null) misreadings = new Misreadings(this);
@@ -164,7 +164,7 @@ public final class KeyboardService extends InputMethodService
 
     @Override
     public void onConfigurationChanged(Configuration configuration) {
-        colors = new Colors(this, settings);
+        colors = new Colors(Themes.current(this, settings), settings);
         super.onConfigurationChanged(configuration);
     }
 

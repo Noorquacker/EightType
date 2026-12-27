@@ -1,21 +1,21 @@
 package com.nqind.noortype;
 
-import android.content.Context;
-import android.content.res.Configuration;
-import android.os.Build;
+import com.nqind.noortype.Theme.Part;
 
+/** What is drawn with: a theme, and what the settings make of it. */
 final class Colors {
-    final int background, key, special, text, hint, accent, choice;
+    /** The background and the keys may change from top to bottom. */
+    final int background, bottom, key, keyBottom, special, specialBottom;
+    /** On every second row */
+    final int stripe;
     /** Of what is on the keys and in the bar */
-    final int letters;
-    /** Of the keys in peck mode */
-    final int outline;
-    /** Like the one Nintype starts with: cloth, and keys that hardly stand out from it */
-    final boolean classic, dark;
-    /** Black, with everything that fingers leave behind in all colors, as Nintype has it, too */
-    final boolean rainbow;
-    /** Of the background; it only changes from top to bottom in the classic theme. */
-    final int bottom;
+    final int letters, hint;
+    /** In panels, on what can be pressed there */
+    final int text, choice;
+    /** Of what is chosen */
+    final int accent;
+    /** Of the keys, in peck mode and in slide mode */
+    final int outline, slideOutline;
     /** What fingers leave behind, and the light on the edges of keys */
     final int touch, light;
     /** The inside of the disc at the finger */
@@ -23,43 +23,44 @@ final class Colors {
     /** Of a key that is pressed or on */
     final int pressed;
     /** Of the letters of a word, in turn */
-    final int[] palette = {0xfff0502a, 0xff7cb800, 0xff0aa0ea, 0xfffbb30c};
+    final int[] palette;
+    /** Everything that fingers leave behind is in all colors, as Nintype has it, too. */
+    final boolean rainbow;
+    /** The keys of the bottom row have no shapes. */
+    final boolean bareBottom;
+    /** Units; see KeyPainter */
+    final float corner, gap;
+    /** From 0 to 1: the upper edge of keys, and the lower one */
+    final float shine, shadow;
+    /** How much of its threads can be seen, or 0 */
+    final float cloth;
 
-    Colors(Context context, Settings settings) {
-        boolean night = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        rainbow = settings.theme.equals("rainbow");
-        boolean black = rainbow || settings.theme.equals("black");
-        classic = settings.theme.equals("classic");
-        dark = black || (classic || settings.theme.equals("system") ? night : settings.theme.equals("dark"));
-        background = classic ? (dark ? 0xff332f2c : 0xffc0c5cd) : black ? 0xff000000 : dark ? 0xff202124 : 0xffe4e6ea;
-        bottom = !classic ? background : dark ? 0xff211f1b : 0xffd3d5d9;
-        // In the classic theme these are the top and the bottom of every key, and the background is seen through them.
-        key = !settings.borders ? (classic ? 0 : background) : classic ? (dark ? 0x10ffffff : 0x70ffffff) : rainbow ? 0xff070707 : black ? 0xff141414 : dark ? 0xff3c4043 : 0xffffffff;
-        special = classic ? (!settings.borders ? 0 : dark ? 0x08ffffff : 0x40ffffff) : !settings.borders || black ? background : dark ? 0xff2d2f33 : 0xffcfd3da;
-        text = classic && dark ? 0xfff6f5f2 : dark ? 0xffe8eaed : 0xff202124;
-        letters = rainbow ? 0xffffffff : text;
-        hint = letters & 0xffffff | (rainbow ? 0x45000000 : 0x80000000);
-        outline = text & 0xffffff | 0x70000000;
-        choice = dark ? 0xff5f6368 : 0xffc9d7ee;
-        accent = accent(context, settings.accent, dark);
-        touch = classic ? text : rainbow ? 0xffffffff : accent;
-        pressed = classic ? touch & 0xffffff | 0x38000000 : rainbow ? 0xb0ffffff : accent;
-        light = !dark ? 0xffa08040 : classic ? 0xfff2e6c4 : rainbow ? 0xffffffff : accent;
-        disc = classic && dark ? 0xff55504a : background;
-    }
-
-    private static int accent(Context context, String name, boolean dark) {
-        switch (name) {
-            case "system":
-                if (Build.VERSION.SDK_INT >= 31) return context.getColor(dark ? android.R.color.system_accent1_300 : android.R.color.system_accent1_400);
-                break;
-            case "green": return 0xff6fbf73;
-            case "orange": return 0xfff0a35e;
-            case "red": return 0xffe57373;
-            case "pink": return 0xfff08bb4;
-            case "purple": return 0xffb39ddb;
-            default: break;
-        }
-        return 0xff7da7f0;
+    Colors(Theme t, Settings settings) {
+        background = t.get(Part.BACKGROUND);
+        bottom = t.get(Part.BACKGROUND_BOTTOM);
+        stripe = t.get(Part.STRIPE);
+        cloth = t.number(Part.CLOTH);
+        key = settings.borders ? t.get(Part.KEY) : 0;
+        keyBottom = settings.borders ? t.get(Part.KEY_BOTTOM) : 0;
+        special = settings.borders ? t.get(Part.SPECIAL) : 0;
+        specialBottom = settings.borders ? t.get(Part.SPECIAL_BOTTOM) : 0;
+        pressed = t.get(Part.PRESSED);
+        slideOutline = settings.borders ? t.get(Part.SLIDE_OUTLINE) : 0;
+        outline = t.get(Part.PECK_OUTLINE);
+        corner = t.number(Part.CORNER);
+        gap = t.number(Part.GAP);
+        shine = t.number(Part.SHINE) / 100;
+        shadow = t.number(Part.SHADOW) / 100;
+        bareBottom = t.get(Part.BARE_BOTTOM) != 0;
+        letters = t.get(Part.LETTERS);
+        hint = t.get(Part.HINTS);
+        text = t.get(Part.TEXT);
+        accent = t.get(Part.ACCENT);
+        choice = t.get(Part.CHOICE);
+        rainbow = t.get(Part.RAINBOW) != 0;
+        touch = t.get(Part.TOUCH);
+        disc = t.get(Part.DISC);
+        light = t.get(Part.LIGHT);
+        palette = new int[] {t.get(Part.CURVE_1), t.get(Part.CURVE_2), t.get(Part.CURVE_3), t.get(Part.CURVE_4)};
     }
 }

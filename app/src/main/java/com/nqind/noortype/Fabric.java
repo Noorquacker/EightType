@@ -12,7 +12,7 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import java.util.Random;
 
-/** What is behind the keys and the bar: one color, or in the classic theme a piece of cloth. */
+/** What is behind the keys and the bar: one or two colors, and maybe the threads of a piece of cloth. */
 final class Fabric extends Drawable {
     private static final int SIZE = 96;
 
@@ -22,11 +22,11 @@ final class Fabric extends Drawable {
     Fabric(Colors colors) {
         this.colors = colors;
         paint.setColor(colors.background);
-        if (colors.classic) threads.setShader(new BitmapShader(weave(colors.dark ? 9 : 5), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        if (colors.cloth > 0) threads.setShader(new BitmapShader(weave(colors.cloth), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
     }
 
     /** Threads that go over and under each other, no two of them alike. */
-    private static Bitmap weave(int strength) {
+    private static Bitmap weave(float strength) {
         Random random = new Random(7);
         float[] across = new float[SIZE], down = new float[SIZE];
         for (int i = 0; i < SIZE; ++i) {
@@ -45,13 +45,13 @@ final class Fabric extends Drawable {
 
     @Override
     protected void onBoundsChange(Rect bounds) {
-        if (colors.classic) paint.setShader(new LinearGradient(0, bounds.top, 0, bounds.bottom, colors.background, colors.bottom, Shader.TileMode.CLAMP));
+        if (colors.bottom != colors.background) paint.setShader(new LinearGradient(0, bounds.top, 0, bounds.bottom, colors.background, colors.bottom, Shader.TileMode.CLAMP));
     }
 
     @Override
     public void draw(Canvas canvas) {
         canvas.drawRect(getBounds(), paint);
-        if (colors.classic) canvas.drawRect(getBounds(), threads);
+        if (colors.cloth > 0) canvas.drawRect(getBounds(), threads);
     }
 
     @Override

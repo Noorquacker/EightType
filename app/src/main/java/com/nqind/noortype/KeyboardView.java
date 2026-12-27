@@ -92,9 +92,10 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private Page page = Page.LETTERS;
     private String enterLabel = "";
     private int enterIcon = R.drawable.enter;
-    private Settings settings;
+    private final Settings settings;
     private Colors colors;
-    private Feedback feedback;
+    private final Feedback feedback;
+    private float rowHeight;  // if it is not the usual one
     private Shift shift = Shift.NONE;
     private boolean pecking;
     private double lastFrame;
@@ -120,6 +121,27 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         this.colors = colors;
         this.feedback = feedback;
         this.listener = listener;
+    }
+
+    /** For a smaller picture of it */
+    void setRowHeight(float height) {
+        rowHeight = height;
+    }
+
+    void setColors(Colors colors) {
+        this.colors = colors;
+        painter = null;
+        arrange();
+    }
+
+    /** A word as if it had been swiped. */
+    void demonstrate(String word) {
+        if (curve == null) return;
+        double before = clock + System.nanoTime() / 1e9 - 10;  // so nothing moves
+        curve.show("", before);
+        curve.swipe(word);
+        curve.show(word, before);
+        start();
     }
 
     private float rows() {
@@ -204,7 +226,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
-        setMeasuredDimension(width, Math.round(rows() * settings.rowHeight(getResources().getDisplayMetrics())));
+        setMeasuredDimension(width, Math.round(rows() * (rowHeight > 0 ? rowHeight : settings.rowHeight(getResources().getDisplayMetrics()))));
     }
 
     @Override

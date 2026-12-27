@@ -8,7 +8,7 @@ import android.util.DisplayMetrics;
 
 /** What the user chose, as of now. The names and values are those of res/xml/settings.xml. */
 final class Settings {
-    static final String AUTOSPACE = "pauses", PECK = "peck", SPEED = "speed", COMPACT = "compact";
+    static final String AUTOSPACE = "pauses", PECK = "peck", SPEED = "speed", COMPACT = "compact", THEME = "theme", NIGHT_THEME = "night_theme";
 
     final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, compact, period, flicks, emojify;
     final float pause, hold;  // seconds
@@ -16,7 +16,8 @@ final class Settings {
     private final float height;  // of a row, as a part of the keyboard's width
     private final int rows;
     final String bar;  // "flow", "slots" or "list"
-    final String capitals, theme, accent, vibration;
+    final String capitals, accent, vibration;
+    final String theme, nightTheme;  // see Themes; the latter is for dark mode, or empty if it is the same
 
     // What moves
     final boolean trail, cursor, blind;
@@ -41,7 +42,8 @@ final class Settings {
         period = s.getBoolean("period", true);
         flicks = s.getBoolean("flicks", false);
         emojify = s.getBoolean("emojify", true);
-        theme = s.getString("theme", "classic");
+        theme = s.getString(THEME, Themes.CLASSIC);
+        nightTheme = s.getString(NIGHT_THEME, "");
         accent = s.getString("accent", "blue");
         borders = s.getBoolean("borders", true);
         hints = s.getBoolean("hints", true);
@@ -68,6 +70,11 @@ final class Settings {
     /** In pixels. The keyboard leaves half of the screen free, also when that is wide. */
     float rowHeight(DisplayMetrics screen) {
         return Math.min(screen.widthPixels * height, screen.heightPixels * 0.44f / rows);
+    }
+
+    /** For a picture of it that is this wide */
+    float rowHeight(int width) {
+        return width * height;
     }
 
     /** Of what is on the keys and in the bar. */

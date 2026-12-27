@@ -66,8 +66,10 @@ how much each is active.
 
 ## Customization
 
-- [ ] Theme editor: every color, row stripes, gradients, corners, gaps, bevel, fonts, separate for light and dark
-- [ ] Share themes as files or text
+- [x] Theme editor: every color, row stripes, gradients, corners, gaps, bevel, outlines for slide and peck mode, separate for light and dark
+- [x] Share themes as files or text
+- [ ] Fonts, also from a file
+- [ ] From Nintype's theme menu: patterns on the keys, colors that follow each row or letter, shadows at the sides
 - [ ] Resize and move by dragging, split and one-handed layouts
 - [ ] Own keys and shortcuts, flicks for symbols, text shortcuts
 - [ ] Sound sets

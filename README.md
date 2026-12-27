@@ -3,7 +3,7 @@
 A free and open source swipe keyboard for Android, for everyone who misses Nintype: swipe with two thumbs at once, tap in between, and
 let short pauses put the spaces.
 
-Early days: it is good enough for daily typing in English, has the first of the effects that made Nintype pretty, and lacks many of
+Early days: it is good enough for daily typing in English, has the first of the effects that made Nintype pretty, and lacks some of
 its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 
 <img src="docs/keyboard.png" alt="The word hello, swiped, as a curve through its letters" width="360">
@@ -26,7 +26,9 @@ its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
   B, N or M for a period, from C or V for a comma, up from backspace for a question mark, down for an exclamation mark.
 - **It moves.** Keys lean toward the finger, their edges light up, fingers leave a trail and rings, and the word is drawn as a curve through
   its letters. Each of these has its strength, or can be off.
-- **Settings that show at once** on the keyboard: themes, colors, height, number row, vibration and more.
+- **Themes of your own.** Take one of the ready-made ones and change its colors, corners, gaps, edges and stripes, with the keyboard right
+  above it to try. One for light and one for dark mode, if you want, and they can be shared as text.
+- **Settings that show at once** on the keyboard: height, number row, vibration and more.
 - **Your typing speed** in the space bar, if you want.
 - **Private.** The app has no internet permission. Passwords never reach the engine, and private mode learns nothing. Who wants to
   help can let it save the swipes it misread, for a file to export.

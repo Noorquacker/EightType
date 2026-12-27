@@ -22,7 +22,8 @@
         <SwitchPreference android:key="clipboard" android:title="@string/clipboard" android:summary="@string/clipboard_about" android:defaultValue="true" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/look">
-        <ListPreference android:key="theme" android:title="@string/theme" android:summary="%s" android:defaultValue="classic" android:entries="@array/themes" android:entryValues="@array/themes_values" />
+        <Preference android:key="themes" android:title="@string/theme" />
+        <Preference android:key="night_themes" android:title="@string/night_theme" />
         <ListPreference android:key="accent" android:title="@string/accent" android:summary="%s" android:defaultValue="blue" android:entries="@array/accents" android:entryValues="@array/accents_values" />
         <com.nqind.noortype.SliderPreference android:key="height" android:title="@string/height" android:defaultValue="170" least="100" most="220" step="5" />
         <SwitchPreference android:key="numbers" android:title="@string/number_row" android:defaultValue="false" />
