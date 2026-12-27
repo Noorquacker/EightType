@@ -3,11 +3,11 @@
 mod common;
 
 use common::*;
-use noortype_engine::accents::{Chooser, accents};
+use noortype_engine::accents::{Chooser, Flick, accents};
 use noortype_engine::completion::RecentWords;
 use noortype_engine::composer::Rating;
 use noortype_engine::dictionary::Word;
-use noortype_engine::math::vec2;
+use noortype_engine::math::{Vec2, vec2};
 use noortype_engine::text::Shift;
 
 const WORDS: &str = "the\t255\nthere\t240\nthree\t210\nhello\t170\nhell\t150\nworld\t215\nword\t210\nwould\t235\ngood\t225\n\
@@ -332,7 +332,7 @@ fn hold(u: &mut User, key: char, letter: char) -> bool {
     (0..10).for_each(|_| u.frame());
     assert!(u.composer.engine.is_held(5, 0.34));
     let own = char::from(key.letter);
-    let mut chooser = Chooser::new(u.composer.engine.keyboard(), &key, own, &accents(own, &[]), "", key.center);
+    let mut chooser = Chooser::new(u.composer.engine.keyboard(), key.center, own, &accents(own, &[]), "", key.center);
     let letter_of = |c: &Chooser| c.selected().map(|i| c.choices()[i].letter);
     assert_eq!(letter_of(&chooser), Some(own));
     let x = chooser.choices().iter().find(|c| c.letter == letter).expect("a choice").center.x;
@@ -382,6 +382,66 @@ fn accents_are_chosen() {
     let engine = &mut u.composer.engine;
     engine.down(1, e, u.now);
     assert!(!engine.choose(1, '3', u.now) && !engine.is_touching() && engine.strokes().is_empty());
+}
+
+#[test]
+fn choices_stay_on_the_screen() {
+    let u = user();
+    let keyboard = u.composer.engine.keyboard();
+    let wide = keyboard.width as f32;
+    let many: Vec<char> = accents('a', &"ạảấầẩẫậắằẳẵặ".chars().collect::<Vec<_>>());
+    assert!(many.len() > 18); // three rows
+    for key in &keyboard.keys {
+        let own = char::from(key.letter);
+        for all in [accents(own, &[]), many.clone()] {
+            let chooser = Chooser::new(keyboard, key.center, own, &all, "1[(", key.center);
+            let choices = chooser.choices();
+            assert_eq!(choices.len(), all.len() + 4);
+            for (i, c) in choices.iter().enumerate() {
+                assert!(c.left > -6.0 && c.right < wide + 6.0, "{own}: {} from {} to {} of {wide}", c.letter, c.left, c.right);
+                assert!(choices[..i].iter().all(|d| d.center.distance(c.center) > 20.0), "{own}: {} covers another", c.letter);
+            }
+            assert_eq!(chooser.selected().map(|i| choices[i].letter), Some(own));
+        }
+    }
+}
+
+#[test]
+fn flicks_start_on_their_symbol() {
+    let u = user();
+    let (keyboard, e, b) = (u.composer.engine.keyboard(), u.key('e').center, u.key('b').center);
+    let (row, key) = (keyboard.row_height, keyboard.key_width);
+    let letter_of = |c: &Chooser| c.selected().map(|i| c.choices()[i].letter);
+    let go = |c: &mut Chooser, from: Vec2, to: Vec2| {
+        for i in 1..=12 {
+            c.moved(from + (to - from) * (i as f32 / 12.0));
+            c.frame(FRAME);
+        }
+    };
+    let up = |far: f32| e + vec2(0.3 * key, -far * row);
+    let start = || Chooser::new(keyboard, e, 'e', &accents('e', &[]), "3#", e).flicked(Flick::Up, '3', up(0.6));
+    let mut c = start();
+    assert_eq!(letter_of(&c), Some('3'));
+    go(&mut c, up(0.6), up(3.0)); // it does not matter how far it goes
+    assert_eq!(letter_of(&c), Some('3'));
+    go(&mut c, up(3.0), up(3.0) + vec2(key, 0.0));
+    assert_eq!(letter_of(&c), Some('#'));
+    let mut c = start();
+    go(&mut c, up(0.6), up(2.0));
+    go(&mut c, up(2.0), up(1.0)); // one row back
+    assert_eq!(letter_of(&c), Some('e'));
+    go(&mut c, up(1.0), up(1.0) + vec2(key, 0.0));
+    assert_eq!(letter_of(&c), Some(accents('e', &[])[0]));
+    go(&mut c, up(1.0), up(-2.0));
+    assert_eq!(letter_of(&c), None);
+
+    let below = |far: f32| b + vec2(0.0, far * row);
+    let mut c = Chooser::new(keyboard, b, '.', &[], "", b).flicked(Flick::Down, '.', below(0.6));
+    assert_eq!(letter_of(&c), Some('.'));
+    go(&mut c, below(0.6), below(2.0));
+    assert_eq!(letter_of(&c), Some('.'));
+    go(&mut c, below(2.0), below(-0.2)); // back over the key
+    assert_eq!(letter_of(&c), None);
 }
 
 #[test]

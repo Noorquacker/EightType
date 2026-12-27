@@ -98,6 +98,17 @@ public final class SwipeKeyboard implements AutoCloseable {
         return startChoices(handle, pointer, letter, symbols);
     }
 
+    /**
+     * The same after a flick up or down from a key, for any of them. Wherever the finger is by now, it is on the first of the symbols and
+     * goes on from there; back over the key it is on none of them, or on what the letter itself offers.
+     *
+     * @param keyX the middle of the key, as keyY
+     * @param letter of the key, or 0 if there only are the symbols
+     */
+    public String[] startFlick(float keyX, float keyY, boolean down, int letter, String symbols, float x, float y) {
+        return startFlick(handle, keyX, keyY, down, letter, symbols, x, y);
+    }
+
     /** The digit and the symbols that the original has above the letters of the top row; for startChoices(). */
     public static native String topRowSymbols(int column);
 
@@ -422,6 +433,7 @@ public final class SwipeKeyboard implements AutoCloseable {
     private static native boolean isTouching(long handle);
     private static native boolean isHeld(long handle, int pointer, float seconds);
     private static native String[] startChoices(long handle, int pointer, int letter, String symbols);
+    private static native String[] startFlick(long handle, float keyX, float keyY, boolean down, int letter, String symbols, float x, float y);
     private static native float[] choiceBounds(long handle);
     private static native int moveChoice(long handle, float x, float y);
     private static native String finishChoice(long handle, int pointer, double time);

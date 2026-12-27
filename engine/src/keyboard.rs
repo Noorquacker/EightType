@@ -1,7 +1,7 @@
 //! A keyboard on a screen: everything of the engine behind one door, with positions in pixels. What the app uses, through
 //! [`crate::jni`].
 
-use crate::accents::{Chooser, accents};
+use crate::accents::{Chooser, Flick, accents};
 use crate::composer::Composer;
 use crate::dictionary::Dictionary;
 use crate::gestures::{BackspaceAction, BackspaceKey, CursorDrag, CursorStep};
@@ -114,7 +114,23 @@ impl Keyboard {
         let keyboard = engine.keyboard();
         self.chooser = engine.touch(pointer).and_then(|touch| {
             let key = &keyboard.keys[keyboard.find_key(touch.down_pos())?];
-            Some(Chooser::new(keyboard, key, letter, &accents(letter, &self.accents), symbols, touch.down_pos()))
+            Some(Chooser::new(keyboard, key.center, letter, &accents(letter, &self.accents), symbols, touch.down_pos()))
+        });
+        self.chooser.iter().flat_map(|c| c.choices()).map(|c| c.letter).collect()
+    }
+
+    /// The same for a flick from the key with its middle at `key`, where the finger already is on the first of the symbols.
+    /// With the letter of the key, one can go back to that and its accents.
+    pub fn start_flick(&mut self, key: Vec2, flick: Flick, letter: Option<char>, symbols: &str, finger: Vec2) -> Vec<char> {
+        let (key, finger) = (self.layout.from_screen(key), self.layout.from_screen(finger));
+        let all: Vec<char> = symbols.chars().collect();
+        let geometry = &self.layout.geometry;
+        self.chooser = all.first().map(|&start| {
+            let chooser = match letter {
+                Some(letter) => Chooser::new(geometry, key, letter, &accents(letter, &self.accents), symbols, finger),
+                None => Chooser::new(geometry, key, start, &all[1..], "", finger),
+            };
+            chooser.flicked(flick, start, finger)
         });
         self.chooser.iter().flat_map(|c| c.choices()).map(|c| c.letter).collect()
     }

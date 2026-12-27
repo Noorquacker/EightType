@@ -13,7 +13,7 @@ use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObjectArray, JSt
 use jni::sys::{JNI_ERR, JNI_TRUE, JNI_VERSION_1_6, jboolean, jdouble, jfloat, jint, jlong};
 use jni::{JNIEnv, JavaVM, NativeMethod};
 
-use crate::accents::top_row_symbols;
+use crate::accents::{Flick, top_row_symbols};
 use crate::composer::Rating;
 use crate::context::ends_sentence;
 use crate::keyboard::{Keyboard, Touch};
@@ -139,6 +139,12 @@ methods! {
     "startChoices" "(JIILjava/lang/String;)[Ljava/lang/String;" |env, k, pointer: jint, code: jint, symbols: JString<'l>| -> JObjectArray<'l> {
         let symbols = text(env, &symbols)?;
         strings(env, k.start_choices(pointer, letter(code), &symbols).iter().map(char::to_string))
+    }
+    "startFlick" "(JFFZILjava/lang/String;FF)[Ljava/lang/String;" |env, k, key_x: jfloat, key_y: jfloat, down: jboolean, code: jint, symbols: JString<'l>, x: jfloat, y: jfloat| -> JObjectArray<'l> {
+        let symbols = text(env, &symbols)?;
+        let flick = if down == JNI_TRUE { Flick::Down } else { Flick::Up };
+        let own = (code != 0).then(|| letter(code));
+        strings(env, k.start_flick(vec2(key_x, key_y), flick, own, &symbols, vec2(x, y)).iter().map(char::to_string))
     }
     // Left, top, right and bottom of each
     "choiceBounds" "(J)[F" |env, k| -> JFloatArray<'l> {
