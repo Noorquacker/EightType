@@ -920,12 +920,12 @@ public final class KeyboardService extends InputMethodService
         List<FlowBar.Column> all = columns();
         FlowBar.Column last = all.isEmpty() ? null : all.get(all.size() - 1);
         if (last == null || !isWord(last.word)) {
-            keys.showEmoji(pointer, x, recentEmoji(), getString(R.string.no_recent), now);
+            keys.showEmoji(pointer, x, recentEmoji(), getString(R.string.no_recent), true, now);
             return true;
         }
         emojified = last;
         List<String> found = emoji.find(last.word, false, QuickEmoji.MOST);
-        keys.showEmoji(pointer, x, found, getString(R.string.no_emoji, last.word), now);
+        keys.showEmoji(pointer, x, found, getString(R.string.no_emoji, last.word), false, now);
         return true;
     }
 

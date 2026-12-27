@@ -8,8 +8,7 @@ import android.text.TextUtils;
 import java.util.List;
 
 /**
- * A few emoji above the finger that called them, as in Nintype 1. The one it is lifted from is taken, and anywhere else, none is. The
- * first ones are at the bottom, where the finger comes from.
+ * A few emoji above the finger that called them, as in Nintype 1. The one it is lifted from is taken, and anywhere else, none is.
  */
 final class QuickEmoji {
     static final int COLUMNS = 8, MOST = 3 * COLUMNS;
@@ -18,10 +17,13 @@ final class QuickEmoji {
 
     /** Whether it waits for another touch if the finger was lifted before it came here. */
     final boolean stays;
+    /** Whether the first ones are in the top row, or in the lowest, where the finger comes from */
+    private final boolean fromTop;
     private final List<String> all;
     private final String none;  // to be said if there are none
     private final Colors colors;
     private final float unit, cellWidth, cellHeight;
+    private final int rows;
     private final RectF bounds;
     private final double start;
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -31,15 +33,17 @@ final class QuickEmoji {
     private boolean entered;
 
     /** @param x where its middle should be @param width of all keys @param bottom where the lowest row of keys begins */
-    QuickEmoji(Colors colors, List<String> emoji, String none, boolean stays, float x, float width, float bottom, float row, float unit, double time) {
+    QuickEmoji(Colors colors, List<String> emoji, String none, boolean stays, boolean fromTop, float x, float width, float bottom, float row, float unit, double time) {
         this.colors = colors;
         this.none = none;
         this.stays = stays;
+        this.fromTop = fromTop;
         this.unit = unit;
         all = emoji.subList(0, Math.min(emoji.size(), MOST));
         cellWidth = Math.min(width / COLUMNS, row * WIDEST);
         cellHeight = row;
-        int rows = Math.max((all.size() + COLUMNS - 1) / COLUMNS, 1), columns = all.isEmpty() ? COLUMNS : Math.min(all.size(), COLUMNS);
+        rows = Math.max((all.size() + COLUMNS - 1) / COLUMNS, 1);
+        int columns = all.isEmpty() ? COLUMNS : Math.min(all.size(), COLUMNS);
         float wide = columns * cellWidth, left = Math.min(Math.max(x - wide / 2, 0), width - wide);
         bounds = new RectF(left, bottom - rows * row, left + wide, bottom);
         start = time;
@@ -53,8 +57,8 @@ final class QuickEmoji {
 
     /** The finger is there now. True if another one is chosen than before. */
     boolean move(float x, float y) {
-        int old = chosen, column = (int) Math.floor((x - bounds.left) / cellWidth), row = (int) Math.floor((bounds.bottom - y) / cellHeight);
-        int index = row * COLUMNS + column;
+        int old = chosen, column = (int) Math.floor((x - bounds.left) / cellWidth), row = (int) Math.floor((y - bounds.top) / cellHeight);
+        int index = turned(row) * COLUMNS + column;
         chosen = bounds.contains(x, y) && index < all.size() ? index : -1;
         entered |= chosen >= 0;
         return chosen != old && chosen >= 0;
@@ -112,8 +116,13 @@ final class QuickEmoji {
         canvas.restore();
     }
 
+    /** From rows of the list to rows from the top, and back */
+    private int turned(int row) {
+        return fromTop ? row : rows - 1 - row;
+    }
+
     private void place(int i) {
-        float x = bounds.left + i % COLUMNS * cellWidth, y = bounds.bottom - (i / COLUMNS + 1) * cellHeight;
+        float x = bounds.left + i % COLUMNS * cellWidth, y = bounds.top + turned(i / COLUMNS) * cellHeight;
         cell.set(x, y, x + cellWidth, y + cellHeight);
     }
 

@@ -496,23 +496,28 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             return true;
         }
         if (-down < height / 2 || quick != null) return false;
-        openQuick(finger, pointer, 0, listener.recentEmoji(), getContext().getString(R.string.no_recent), false, time);
+        openQuick(finger, pointer, 0, listener.recentEmoji(), getContext().getString(R.string.no_recent), false, true, time);
         chooseQuick(action, x, y, time);
         return true;
     }
 
-    private void openQuick(Finger finger, int pointer, float x, List<String> all, String none, boolean stays, double time) {
+    private void openQuick(Finger finger, int pointer, float x, List<String> all, String none, boolean stays, boolean fromTop, double time) {
         if (finger != null) leaveTraces(finger, Action.CANCEL, pointer, 0, 0, time);
         quickFinger = finger;
         float row = getHeight() / rows();
-        quick = new QuickEmoji(colors, all, none, stays, x, getWidth(), getHeight() - row, row, painter.unit, time);
+        quick = new QuickEmoji(colors, all, none, stays, fromTop, x, getWidth(), getHeight() - row, row, painter.unit, time);
         feedback.hold(this);
         start();
     }
 
-    /** Emoji around x, for the finger that asked for them. If it only flicked, they stay to be tapped. @param none to be said without any */
-    void showEmoji(int pointer, float x, List<String> all, String none, double time) {
-        openQuick(fingers.get(pointer), pointer, x, all, none, true, time);
+    /**
+     * Emoji around x, for the finger that asked for them. If it only flicked, they stay to be tapped.
+     *
+     * @param none to be said without any
+     * @param fromTop whether the first ones are in the top row, or near the finger
+     */
+    void showEmoji(int pointer, float x, List<String> all, String none, boolean fromTop, double time) {
+        openQuick(fingers.get(pointer), pointer, x, all, none, true, fromTop, time);
     }
 
     void hideEmoji() {
