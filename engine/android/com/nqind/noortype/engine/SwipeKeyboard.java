@@ -309,6 +309,14 @@ public final class SwipeKeyboard implements AutoCloseable {
         return new WordStatus(values[0], (int) values[1]);
     }
 
+    /**
+     * How a word is written within a sentence, with straight quotes: as the dictionary has it, or if it is not known, as it is here
+     * after this text, but without a capital that only starts the sentence.
+     */
+    public String writtenAs(String word, String textBefore) {
+        return writtenAs(handle, word, textBefore);
+    }
+
     public static final class ChangedWord {
         public final String text;
         public final WordStatus status;
@@ -434,6 +442,7 @@ public final class SwipeKeyboard implements AutoCloseable {
     private static native boolean firstWordDone(long handle, float x, float y, double time);
     private static native float pauseNeeded(long handle);
     private static native float[] wordStatus(long handle, String word);
+    private static native String writtenAs(long handle, String word, String textBefore);
     private static native String[] changedWords(long handle);
     private static native void setWriting(long handle, boolean capitals, boolean curlyQuotes);
     private static native void rateWord(long handle, int rating, String word);

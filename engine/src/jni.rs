@@ -271,6 +271,10 @@ methods! {
         let (score, points) = k.composer.word_status(&text(env, &word)?);
         floats(env, &[score.unwrap_or(-1.0), points as jfloat])
     }
+    "writtenAs" "(JLjava/lang/String;Ljava/lang/String;)Ljava/lang/String;" |env, k, word: JString<'l>, before: JString<'l>| -> JString<'l> {
+        let written = k.composer.written_as(&text(env, &word)?, &text(env, &before)?);
+        env.new_string(written)
+    }
     // Lines: the word as it is written, its score, points and whether it is locked, with tabs in between
     "changedWords" "(J)[Ljava/lang/String;" |env, k| -> JObjectArray<'l> {
         let all = k.composer.changed_words();

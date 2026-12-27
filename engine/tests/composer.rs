@@ -206,6 +206,11 @@ fn capitals() {
     u.tapped("zorblax");
     u.commit("Zorblax");
     assert_eq!(u.composer.dictionary().find("zorblax").map(|w| w.flags), Some(0));
+    u.composer.set_shift(Shift::Next);
+    assert_eq!(u.tapped("quonzo"), "Quonzo");
+    u.commit("Quonzo");
+    assert_eq!(u.swiped("quonzo"), "Quonzo");
+    u.commit("Quonzo");
     for word in ["Kowloon", "NASA", "iPhone"] {
         let typed = word.to_lowercase();
         u.tapped(&typed);
@@ -219,6 +224,76 @@ fn capitals() {
     assert_eq!(other.swiped("nasa"), "NASA");
     other.commit("NASA");
     assert_eq!(other.swiped("iphone"), "iPhone");
+}
+
+#[test]
+fn tapped_words_get_their_capitals() {
+    let mut u = User::new("london\t206\t40\nnasa\t181\t80\nmark\t191\t60\ntable\t200\n");
+    let tapped = |u: &mut User, word: &str| -> Vec<String> {
+        u.composer.engine.clear();
+        u.type_as(word, TAPS).into_iter().take(2).map(|s| s.text).collect()
+    };
+    assert_eq!(tapped(&mut u, "london"), ["London", "london"]);
+    assert_eq!(tapped(&mut u, "nasa"), ["NASA", "nasa"]);
+    assert_eq!(tapped(&mut u, "mark")[0], "mark");
+    // What was tapped can be meant, and changed again.
+    tapped(&mut u, "london");
+    u.commit("london");
+    let last = |u: &User| u.composer.last_suggestions().iter().take(2).map(|s| s.text.clone()).collect::<Vec<_>>();
+    assert_eq!(last(&u), ["london", "London"]);
+    u.composer.replace_last("London", u.now);
+    assert_eq!(last(&u), ["London", "london"]);
+    u.composer.replace_last("LONDON", u.now);
+    assert_eq!(last(&u), ["LONDON", "London"]);
+    // At the start of a sentence
+    u.composer.options.auto_capitals = true;
+    u.before("");
+    assert_eq!(tapped(&mut u, "nasa"), ["NASA", "Nasa"]);
+    assert_eq!(tapped(&mut u, "table")[0], "Table");
+}
+
+#[test]
+fn capitals_from_now_on() {
+    let mut u = User::new("table\t90\nlondon\t206\t40\niphone\t150\n");
+    for (word, plain) in
+        [("Table", "table"), ("TABLE", "table"), ("table", "table"), ("london", "london"), ("iPhone", "iphone"), ("iphone", "iphone")]
+    {
+        u.composer.rate(word, Rating::Learn);
+        assert_eq!(u.composer.written_as(plain, ""), word);
+        u.composer.engine.clear();
+        assert_eq!(u.tapped(plain), word);
+        let mut other = User::new("table\t90\nlondon\t206\t40\niphone\t150\n");
+        other.composer.load(&u.composer.save());
+        assert_eq!(other.composer.written_as(plain, ""), word, "saved");
+    }
+    assert_eq!(u.rated("table"), 90, "as common as before");
+
+    // New ones: on probation, until the user says so.
+    u.composer.engine.clear();
+    u.tapped("blenky");
+    u.commit("Blenky");
+    u.wait(1.0);
+    assert_eq!((u.composer.written_as("blenky", ""), u.composer.word_status("blenky").1), ("Blenky".to_owned(), 3));
+    assert_eq!(u.tapped("blenky"), "Blenky");
+    u.composer.rate("BLENKY", Rating::Learn);
+    assert_eq!((u.composer.written_as("blenky", ""), u.composer.word_status("blenky").1), ("BLENKY".to_owned(), 0));
+
+    // Never means never, also for words nobody knows, if there is anything else that fits.
+    u.composer.rate("blinky", Rating::Learn);
+    u.composer.rate("zorblex", Rating::Learn);
+    for word in ["blenky", "zorblax"] {
+        u.composer.engine.clear();
+        u.composer.rate(word, Rating::Never);
+        for _ in 0..4 {
+            u.tapped(word);
+            u.commit(word);
+        }
+        assert_eq!(u.composer.word_status(word), (Some(0.0), 0));
+        assert_ne!(u.swiped(word).to_lowercase(), word);
+        u.composer.engine.clear();
+        u.composer.rate(word, Rating::Learn);
+        assert_eq!(u.swiped(word), word);
+    }
 }
 
 #[test]

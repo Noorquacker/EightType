@@ -34,6 +34,7 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
 | `app/.../KeyboardService.java` | The input method: what is typed, the bar, panels, modes |
 | `app/.../KeyboardView.java` | Keys: layout, touches, the frames, and in which order things are drawn |
 | `app/.../TopBar.java`, `FlowBar.java` | The bar: the flowing text of Nintype (`FlowBar`), or slots, or a list. In compact mode the former is in the space bar, and `KeyboardView` gets its touches |
+| `app/.../WordPanel.java` | The menu of a held word: capitals, dictionary. `KeyboardService.openWord()` says what its buttons do |
 | `app/.../Strokes.java`, `Misreadings.java` | Touches of the word being typed; those of words that were corrected, in a file if the user wants |
 | `app/.../Rainbow.java`, `Shimmer.java` | Moving colors of the rainbow theme; its curve, that glows and bursts into streaks |
 | `app/.../Speed.java` | Words per minute for the space bar |
@@ -68,6 +69,9 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
   `super.onDestroy()`, which still calls `onFinishInputView()`.
 - Drawing is plain Canvas. Lengths of effects are in units of 1/540 of the width, as in Nintype (`KeyPainter.unit`). Bending needs Android 10
   (`Canvas.drawVertices`); before that, keys stay still. Frames only come while a word is open or something moves.
+- Before anything is done with a word of the bar, the open one is finished (`KeyboardService.settle()`), because that moves the others.
+- How a word is written is in its flags; a new one gets them from its first use, without the capital that starts a sentence. In slide mode
+  a tapped word is written as the dictionary has it, with what was tapped right after it in the suggestions; in peck mode it stays as it is.
 - `&` in the dictionary stands for everything that is not a letter, such as apostrophes.
 - The order of the float operations in the engine is on purpose: its scores were the same as Nintype's, bit for bit. `sort.rs` is there for the
   same reason. If you rearrange something for beauty, compare the scores on many words.

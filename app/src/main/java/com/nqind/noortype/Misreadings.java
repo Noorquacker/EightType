@@ -83,8 +83,7 @@ final class Misreadings {
     }
 
     private void change(Word word, String to) {
-        if (word.text.equals(to)) return;
-        write(word, "chosen", to);
+        if (!word.text.equalsIgnoreCase(to)) write(word, "chosen", to);  // other capitals are no other word
         word.text = to;
     }
 

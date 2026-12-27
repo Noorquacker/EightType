@@ -33,10 +33,13 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         /** On the space bar, if the words are there. False if this field has none, so that the cursor may move. */
         boolean onFlick(float x, boolean up);
 
+        /** The same place is held. False if there is no word, so that the menu comes. */
+        boolean onHoldWord(float x);
+
         /** Shift was flicked down, or enter up, for this mark. False if that means nothing in this field. */
         boolean onMark(String mark);
 
-        /** Enter is held or flicked down, or the space bar is held while the words are there. */
+        /** Enter is held or flicked down, or the space bar is held where no word is, while the words are there. */
         void onMenu();
 
         void onKey(Kind key, String text, double time);
@@ -453,7 +456,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             if (!alone || finger.dragged || Math.hypot(finger.x - finger.startX, finger.y - finger.startY) > SLIDE * painter.unit) return;
             finger.dragged = finger.done = true;
             feedback.hold(this);
-            listener.onMenu();
+            if (finger.key.kind != Kind.SPACE || !listener.onHoldWord(finger.startX)) listener.onMenu();
         }, Math.round(settings.hold * HOLD_MENU * 1000));
     }
 

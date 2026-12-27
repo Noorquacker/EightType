@@ -1,11 +1,8 @@
 package com.nqind.noortype;
 
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 /** Moving the cursor, selecting, copying. */
 final class EditPanel extends LinearLayout {
@@ -32,10 +29,10 @@ final class EditPanel extends LinearLayout {
         action(row, R.string.undo, android.R.id.undo);
         action(row, R.string.redo, android.R.id.redo);
         action(row, R.string.select_all, android.R.id.selectAll);
-        TextView select = button(row, getContext().getString(R.string.select));
+        PanelButton select = button(row, getContext().getString(R.string.select));
         select.setOnClickListener(v -> {
             selecting = !selecting;
-            color(select, selecting);
+            select.setOn(selecting);
         });
         row = row();
         key(row, "⇤", KeyEvent.KEYCODE_MOVE_HOME, 0);
@@ -69,25 +66,9 @@ final class EditPanel extends LinearLayout {
         button(row, getContext().getString(label)).setOnClickListener(v -> listener.onEditAction(action));
     }
 
-    private TextView button(LinearLayout row, String label) {
-        TextView view = new TextView(getContext());
-        view.setText(label);
-        view.setTextSize(16);
-        view.setGravity(Gravity.CENTER);
-        color(view, false);
-        LayoutParams place = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
-        int around = Math.round(3 * getResources().getDisplayMetrics().density);
-        place.setMargins(around, around, around, around);
-        row.addView(view, place);
+    private PanelButton button(LinearLayout row, String label) {
+        PanelButton view = new PanelButton(getContext(), colors, label);
+        row.addView(view, view.share());
         return view;
-    }
-
-    private void color(TextView view, boolean on) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setCornerRadius(10 * getResources().getDisplayMetrics().density);
-        shape.setColor(on ? colors.accent : colors.choice & 0xffffff | 0x60000000);
-        view.setBackground(shape);
-        view.setTextColor(on ? 0xff202124 : colors.text);
-        view.setSelected(on);
     }
 }

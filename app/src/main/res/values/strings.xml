@@ -28,6 +28,10 @@
     <string name="on_probation">new, %d of 9 points</string>
     <string name="rated">rated %d %%</string>
     <string name="exiled">never suggested</string>
+    <string name="just_once">Just this once</string>
+    <string name="from_now_on">From now on</string>
+    <string name="add_word">Add to dictionary</string>
+    <string name="suggest_again">Suggest it again</string>
     <string name="favorite">★ Favorite</string>
     <string name="exile">✕ Never suggest</string>
     <string name="learn">Learn %s</string>
@@ -60,7 +64,7 @@
     <string name="hold">Long press after</string>
     <string name="top_bar">Top bar</string>
     <string name="compact">Compact: words in the space bar</string>
-    <string name="compact_about">Like Nintype 2, without a top bar. Flick a word in the space bar up or down for another one, hold the space bar or enter for the menu</string>
+    <string name="compact_about">Like Nintype 2, without a top bar. Flick a word in the space bar up or down for another one, or hold it for its capitals and the dictionary. Hold enter, or the space bar where there is no word, for the menu</string>
     <string name="period">Period key in compact mode</string>
     <string name="period_about">Without it, there is more room for words. Two quick taps on the space bar are a period as well</string>
     <string name="back">Back</string>

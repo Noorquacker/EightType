@@ -221,25 +221,35 @@ impl WordLearner {
         self.say(dictionary, word, |old| old.max(COMMON));
     }
 
-    /// It is never suggested again.
+    /// It is never suggested again. A new word stays in the dictionary for that, or it would be learned the next time.
     pub fn exile(&mut self, dictionary: &mut Dictionary, word: &str) {
         let text = key(dictionary, word);
-        if self.pending.contains_key(&text) {
-            self.erase(dictionary, &text);
+        self.pending.remove(&text);
+        if dictionary.find(&text).is_none() {
+            dictionary.add(as_word(word));
         }
-        if dictionary.find(&text).is_some() {
-            self.rate(dictionary, &text, 0);
-            self.lock(&text);
-        }
+        self.rate(dictionary, &text, 0);
+        self.lock(&text);
     }
 
-    /// Learns the word for good, to be written like this: "word", "Word" or "WORD".
+    /// Learns the word for good, to be written like this: "word", "Word" or "WORD". One that is known already is as common as before,
+    /// and typing goes on to change that.
     pub fn learn(&mut self, dictionary: &mut Dictionary, written: &str) {
-        let mut word = as_word(written);
-        word.score = dictionary.find(&word.text).map_or(0, |w| w.score).max(NEW_SCORE);
-        self.pending.remove(&word.text);
+        let old = key(dictionary, written);
+        let new = self.pending.remove(&old).is_some();
+        let known = dictionary.find(&old).map(|w| w.score).filter(|&score| score > 0 && !new);
+        let word = Word { score: known.unwrap_or(NEW_SCORE), ..as_word(written) };
+        let locked = self.locked.remove(&old);
+        if old != word.text {
+            // It was "iPhone", which is another text.
+            self.changed.remove(&old);
+            self.balances.remove(&old);
+            self.picked.remove(&old);
+        }
         self.changed.insert(word.text.clone(), word.score);
-        self.lock(&word.text);
+        if locked || known.is_none() {
+            self.lock(&word.text);
+        }
         dictionary.add(word);
     }
 

@@ -146,6 +146,7 @@ public final class SwipeKeyboardTest {
             int seen = 0;
             for (SwipeKeyboard.ChangedWord w : changed) if (w.byHand && (w.text.equals("NASA") || w.text.equals("son") && w.status.score == 0)) ++seen;
             check(seen == 2 && k.wordStatus("nasa").known && !k.wordStatus("nobody").known, "words by hand");
+            check(k.writtenAs("nasa", "").equals("NASA") && k.writtenAs("Nobody", "Hi. ").equals("nobody") && k.writtenAs("Nobody", "Hi ").equals("Nobody"), "written as");
             for (String word : new String[] {"see", "you", "soon"}) {
                 swipe(k, word);
                 k.commit(word, now);

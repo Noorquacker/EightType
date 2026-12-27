@@ -24,8 +24,11 @@ final class FlowBar extends View {
         /** Another word is chosen for one of the columns. */
         void onChoose(Column column, String text);
 
-        /** The word itself was tapped, or held. */
-        void onAsk(Column column);
+        /** The word itself was tapped. */
+        void onTap(Column column);
+
+        /** False if there is nothing to say about it. */
+        boolean onHold(Column column);
     }
 
     /** A word and what else it could be. */
@@ -391,6 +394,12 @@ final class FlowBar extends View {
         if (c != null) swipe(c, up);
     }
 
+    /** Whether there is a word right there, which is asked about then. */
+    boolean hold(float px) {
+        Column c = px < 0 || px > getWidth() ? null : find(px, SPACE / 2);
+        return c != null && listener.onHold(c);
+    }
+
     private Column find(float px, float slack) {
         float x = (px / unit) - (getWidth() / unit - MARGIN + scroll), least = slack;
         Column best = null;
@@ -409,9 +418,7 @@ final class FlowBar extends View {
     private void held() {
         Column c = touched;
         release();
-        if (c == null) return;
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        listener.onAsk(c);
+        if (c != null && listener.onHold(c)) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
     }
 
     @Override
@@ -464,6 +471,6 @@ final class FlowBar extends View {
         release();
         String word = y < -LINE / 2 && !c.above.isEmpty() ? c.above : y > LINE / 2 && !c.below.isEmpty() ? c.below : c.word;
         if (!word.equals(c.word)) take(c, word);
-        else listener.onAsk(c);
+        else listener.onTap(c);
     }
 }

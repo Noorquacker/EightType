@@ -128,8 +128,9 @@ fn add_others(all: &mut Vec<Suggestion>, others: impl IntoIterator<Item = Sugges
     }
 }
 
+/// The same word with other capitals stays among them, so that it can be taken back.
 fn put_first(all: &mut Vec<Suggestion>, text: &str) {
-    match all.iter().position(|s| same_word(&s.text, text)) {
+    match all.iter().position(|s| straight(&s.text) == straight(text)) {
         Some(chosen) => all[..=chosen].rotate_right(1),
         None => all.insert(0, Suggestion { text: text.to_owned(), ..Suggestion::default() }),
     }
@@ -337,25 +338,30 @@ impl Composer {
         }
         out.sort_by(|a, b| b.score.total_cmp(&a.score));
 
-        // What is tapped stays as it is, unless it is short: nobody bothers to shift for "I".
-        const SHORT: usize = 4;
+        // Nobody bothers to shift for "I" or "London", so a known word gets its capitals even if it is tapped. What was tapped comes next.
         let mut shown: Vec<Suggestion> = Vec::new();
-        for mut s in out {
-            if shown.len() == most {
+        for s in out {
+            if shown.len() >= most {
                 break;
             }
-            s.text = if !s.literal || s.text.len() <= SHORT {
-                self.display(&s.text, self.shift())
-            } else {
-                let text = if self.options.curly_quotes { curly(&s.text) } else { s.text };
-                written(&Word::new(&text, 0), self.shift())
-            };
-            match shown.iter_mut().find(|o| o.text == s.text) {
+            let text = self.display(&s.text, self.shift());
+            let typed = s.literal.then(|| self.as_typed(&s.text)).filter(|t| *t != text);
+            let at = shown.iter().position(|o| o.text == text).unwrap_or(shown.len());
+            match shown.get_mut(at) {
                 Some(twice) => twice.literal |= s.literal,
-                None => shown.push(s),
+                None => shown.push(Suggestion { text, ..s.clone() }),
+            }
+            if let Some(text) = typed.filter(|t| shown.iter().all(|o| o.text != *t)) {
+                shown.insert(at + 1, Suggestion { text, ..s });
             }
         }
+        shown.truncate(most);
         shown
+    }
+
+    fn as_typed(&self, text: &str) -> String {
+        let out = written(&Word::new(text, 0), self.shift());
+        if self.options.curly_quotes { curly(&out) } else { out }
     }
 
     /// Adds the letters that were tapped. `count`: of the strokes that make sense
@@ -408,10 +414,10 @@ impl Composer {
     pub fn commit(&mut self, text: &str, now: f64) {
         let mut offered = self.suggestions(10, now);
         let longer = self.completions(3, now);
-        // A capital that only starts the sentence is not part of the word.
+        // A capital that only starts the sentence is not part of the word. One that the user asked for is.
         let mut plain = straight(text);
         let word = as_word(&plain);
-        if self.shift() == Shift::Next && word.flags == Word::FIRST_CAPITAL {
+        if self.shift.is_none() && self.shift() == Shift::Next && word.flags == Word::FIRST_CAPITAL {
             plain = word.text;
         }
         self.engine.next_word();
@@ -658,6 +664,18 @@ impl Composer {
             Rating::Favorite => learner.favor(dictionary, word),
             Rating::Never => learner.exile(dictionary, word),
         }
+    }
+
+    /// How a word is written within a sentence: as the dictionary has it, or if nobody knows it, as it is here after `text_before`.
+    /// A capital that only starts the sentence is not part of it.
+    pub fn written_as(&self, word: &str, text_before: &str) -> String {
+        let word = straight(word);
+        if let Some(known) = self.dictionary.find(&word) {
+            return written(known, Shift::None);
+        }
+        let new = as_word(&word);
+        let starts = self.options.auto_capitals && starts_sentence(text_before);
+        if starts && new.flags == Word::FIRST_CAPITAL { new.text } else { word }
     }
 
     /// The score of a word from 0 to 1, if it is known, and its points while it is on probation

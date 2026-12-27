@@ -81,7 +81,7 @@ public final class KeyboardService extends InputMethodService
     private boolean capitals;  // at the start of sentences
     private boolean pecking;  // letters are taken as they are tapped, without corrections
     private boolean capitalNext;  // in the middle of a word that is pecked
-    private String asked = "";  // the word that the bar is about
+    private String asked = "";  // the word that the bar shows all others for
     private FlowBar.Column askedColumn;  // where it is, if it can be changed
     private int lastPointer = NONE, choosing = NONE;  // the finger that is held down
     private String[] choices;
@@ -276,6 +276,7 @@ public final class KeyboardService extends InputMethodService
 
     /** The cursor is somewhere else. */
     private void startOver() {
+        closeWord();
         keyboard.clear();
         strokes.next();
         typed = offered = new Suggestion[0];
@@ -342,7 +343,7 @@ public final class KeyboardService extends InputMethodService
 
     private void update() {
         Suggestion[] all = keyboard.suggestions(SHOWN, now);
-        // What is tapped after John' is an ending, and no word that could be misspelled.
+        // What is tapped after John' is an ending, and no word that could be misspelled. The last one is without capitals of its own.
         if (afterApostrophe()) for (Suggestion s : all) if (s.literal) all = new Suggestion[] {s};
         show(all);
     }
@@ -403,7 +404,7 @@ public final class KeyboardService extends InputMethodService
     private void chooseInstead(String text) {
         InputConnection field = getCurrentInputConnection();
         String space = before.endsWith(" ") ? " " : "";
-        if (field == null || !before.endsWith(lastWord + space)) return;
+        if (field == null || lastWord.isEmpty() || !before.endsWith(lastWord + space)) return;
         int length = lastWord.length() + space.length();
         before = before.substring(0, before.length() - length) + text + space;
         if (recording()) misreadings.replace(lastWord, text);
@@ -445,7 +446,7 @@ public final class KeyboardService extends InputMethodService
         if (flow != null && (asked.isEmpty() || plain)) showFlow();
         if (plain) return;
         if (!asked.isEmpty()) {
-            showWord();
+            showOthers();
         } else if (flow != null) {
             return;
         } else if (settings.bar.equals("slots")) {
@@ -456,7 +457,7 @@ public final class KeyboardService extends InputMethodService
         } else {
             if (!lastWord.isEmpty()) {
                 String last = lastWord.substring(lastWord.lastIndexOf(' ') + 1);
-                offer(last, true, () -> ask(last));
+                offer(last, true, () -> hold(last));
                 for (Suggestion s : offered) if (!s.text.equals(lastWord)) offer(s.text, false, () -> chooseInstead(s.text));
             } else {
                 String touched = touchedBefore + touchedAfter;
@@ -511,6 +512,7 @@ public final class KeyboardService extends InputMethodService
 
     @Override
     public void onChoose(FlowBar.Column column, String text) {
+        closeWord();
         now = System.currentTimeMillis() / 1000.0;
         asked = "";
         if (column.kind != FlowBar.Column.Kind.DONE) choose(text);
@@ -538,11 +540,38 @@ public final class KeyboardService extends InputMethodService
     }
 
     @Override
-    public void onAsk(FlowBar.Column column) {
-        now = System.currentTimeMillis() / 1000.0;
-        ask(column.word);
-        askedColumn = column;
+    public void onTap(FlowBar.Column column) {
+        closeWord();
+        FlowBar.Column settled = settle(column);
+        if (settled == null) return;
+        asked = settled.word;
+        askedColumn = settled;
         show();
+    }
+
+    @Override
+    public boolean onHold(FlowBar.Column column) {
+        FlowBar.Column settled = isWord(column.word) ? settle(column) : null;
+        if (settled == null) return false;
+        openWord(settled.word, settled.word, before.substring(0, settled.start), s -> onChoose(settled, s));
+        return true;
+    }
+
+    /** Where the word is once the open one is done, too. Null if it is not there any more. */
+    private FlowBar.Column settle(FlowBar.Column column) {
+        now = System.currentTimeMillis() / 1000.0;
+        String finished = typed.length > 0 ? typed[0].text : "";
+        finishWord();
+        List<FlowBar.Column> all = columns();
+        if (column.kind == FlowBar.Column.Kind.OPEN) return all.isEmpty() ? null : all.get(all.size() - 1);
+        int later = column.later;
+        for (String word : finished.split(" ")) if (word.equalsIgnoreCase(column.word)) ++later;
+        for (FlowBar.Column c : all) if (c.later == later && c.word.equalsIgnoreCase(column.word)) return c;
+        return null;
+    }
+
+    private static boolean isWord(String text) {
+        return text.chars().anyMatch(Character::isLetter);
     }
 
     // Typing speed
@@ -577,17 +606,20 @@ public final class KeyboardService extends InputMethodService
             slot(others[1], false, this::chooseInstead);
         } else if (settings.phrases) {
             String[] next = keyboard.nextPhrases(3);
-            for (int i : new int[] {1, 0, 2}) slot(i < next.length ? next[i] : "", i == 0, this::choose);
+            for (int i : new int[] {1, 0, 2}) {
+                String text = i < next.length ? next[i] : "";
+                bar.addSlot(text, i == 0, () -> tapped(() -> choose(text)), null);  // it is not in the text yet
+            }
         }
     }
 
     private void slot(String text, boolean strong, Consumer<String> action) {
-        bar.addSlot(text, strong, () -> tapped(() -> action.accept(text)), text.isEmpty() || text.contains(" ") ? null : () -> ask(text));
+        bar.addSlot(text, strong, () -> tapped(() -> action.accept(text)), text.isEmpty() || text.contains(" ") ? null : () -> hold(text));
     }
 
-    /** Tapped, it is taken; held, it can be rated. */
+    /** Tapped, it is taken; held, it has a menu. */
     private void offer(String text, boolean strong, Runnable action) {
-        bar.add(text, strong, () -> tapped(action), text.contains(" ") ? null : () -> ask(text));
+        bar.add(text, strong, () -> tapped(action), text.contains(" ") ? null : () -> hold(text));
     }
 
     private void tapped(Runnable action) {
@@ -595,7 +627,7 @@ public final class KeyboardService extends InputMethodService
         action.run();
     }
 
-    // What to do with a word
+    // A word that is tapped: all that it could be instead
 
     private void ask(String word) {
         asked = word;
@@ -603,28 +635,86 @@ public final class KeyboardService extends InputMethodService
         show();
     }
 
-    private void showWord() {
-        bar.add("‹ " + asked + ": " + about(this, keyboard.wordStatus(asked)), true, () -> ask(""), null);
+    private void showOthers() {
+        bar.add("‹ " + asked, true, () -> ask(""), null);
         FlowBar.Column column = askedColumn;
-        if (column != null) for (String s : column.others()) bar.add(s, false, () -> onChoose(column, s), null);
-        rating("▲", Rating.UP, asked);
-        rating("▼", Rating.DOWN, asked);
-        rating(getString(R.string.favorite), Rating.FAVORITE, asked);
-        rating(getString(R.string.exile), Rating.NEVER_SUGGEST, asked);
-        String lower = asked.toLowerCase(), upper = asked.toUpperCase();
-        for (String s : new String[] {lower, upper.substring(0, 1) + lower.substring(1), upper}) rating(getString(R.string.learn, s), Rating.LEARN, s);
+        if (column != null) {
+            for (String s : column.others()) bar.add(s, false, () -> onChoose(column, s), null);
+            return;
+        }
+        for (Suggestion s : offered) {
+            if (s.text.equals(lastWord)) continue;
+            bar.add(s.text, false, () -> tapped(() -> {
+                asked = "";
+                chooseInstead(s.text);
+            }), null);
+        }
+    }
+
+    // A word that is held: its capitals, and the dictionary
+
+    /** In a bar without the text: this one, or what it is offered instead of. */
+    private void hold(String word) {
+        now = System.currentTimeMillis() / 1000.0;
+        finishWord();
+        boolean touched = lastWord.isEmpty();
+        String there = touched ? touchedBefore : lastWord;
+        String first = lastWord.endsWith(" " + word) ? lastWord.substring(0, lastWord.length() - word.length()) : "";  // of two words
+        String current = touched ? touchedBefore + touchedAfter : lastWord.substring(first.length());
+        openWord(word, current, before.substring(0, Math.max(before.lastIndexOf(there), 0)) + first, s -> {
+            if (!touched) chooseInstead(first + s);
+            else if (!current.isEmpty()) changeTouched(s);
+        });
+    }
+
+    /**
+     * @param current what is in the text, which may be another word that this one is offered instead of
+     * @param take puts it into the text, in place of that
+     */
+    private void openWord(String word, String current, String textBefore, Consumer<String> take) {
+        String written = keyboard.writtenAs(word, textBefore);
+        openPanel(new WordPanel(this, settings, colors, word, current, written, keyboard.wordStatus(word), new WordPanel.Listener() {
+            @Override
+            public void onWriteOnce(String form) {
+                closePanel();
+                now = System.currentTimeMillis() / 1000.0;
+                if (!form.equals(current)) take.accept(form);
+            }
+
+            @Override
+            public void onWriteAlways(String form) {
+                keyboard.rateWord(Rating.LEARN, form);
+                if (form.equalsIgnoreCase(current)) onWriteOnce(form);
+                else closePanel();
+            }
+
+            @Override
+            public void onLearn() {
+                keyboard.rateWord(Rating.LEARN, written);
+                closePanel();
+            }
+
+            @Override
+            public void onNeverSuggest() {
+                keyboard.rateWord(Rating.NEVER_SUGGEST, word);
+                closePanel();
+            }
+
+            @Override
+            public void onWordDone() {
+                closePanel();
+            }
+        }));
+    }
+
+    /** The text is not what it was when the word was held. */
+    private void closeWord() {
+        if (panel instanceof WordPanel) closePanel();
     }
 
     static String about(Context context, SwipeKeyboard.WordStatus status) {
         return !status.known ? context.getString(R.string.unknown) : status.points > 0 ? context.getString(R.string.on_probation, status.points)
                 : status.score == 0 ? context.getString(R.string.exiled) : context.getString(R.string.rated, Math.round(100 * status.score));
-    }
-
-    private void rating(String label, Rating rating, String word) {
-        bar.add(label, true, () -> {
-            keyboard.rateWord(rating, word);
-            show();
-        }, null);
     }
 
     // Panels
@@ -796,6 +886,11 @@ public final class KeyboardService extends InputMethodService
     public boolean onFlick(float x, boolean up) {
         if (!plain) flow.flick(x - flow.getLeft(), up);
         return !plain;
+    }
+
+    @Override
+    public boolean onHoldWord(float x) {
+        return !plain && flow.hold(x - flow.getLeft());
     }
 
     @Override

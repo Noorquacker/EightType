@@ -15,6 +15,10 @@ The goal: somebody who loved Nintype can switch without missing it. In order of 
 - [x] Woops, I forgot this one: combining the spacebar and topbar. Topbar word suggestions appear on the spacebar instead, and you can flick
       up/down on the words, or single-tap on the space to just space. Or do nothing for autospace if enabled! This is a NinType 2 feature
 
+- [x] Dictionary and capitals from the top bar: holding a word, pecked or swiped, opens a menu to add it, never see it again, or set its
+      capitals, just once or from now on. In compact mode as well, where the space bar only opens its own menu if no word is under the
+      finger. Tapping a word lists all others. Known words get their capitals even if they are tapped in slide mode (london, London)
+
 NinType 2 features would be interesting if I could get my hands on the project. It's free now!
 
 The rest of this are AI-generated
@@ -51,7 +55,7 @@ how much each is active.
 - [x] The owner's theme: black, with rainbow LCD (light on the edges), trail, disc and rings
 - [x] Canvas keeps up with 120 Hz on a Pixel 9a: fewer than 1 % late frames, so no OpenGL ES
 - [x] The top bar like Nintype's: the text flows by, other words above and below each, choose by sliding
-- [ ] Merge two words, or split one, in the bar; its chooser with capitals and scores
+- [ ] Merge two words, or split one, in the bar
 - [ ] Rainbow, shine, wind behind the curve when typing fast; sounds that follow the finger
 - [ ] Jiggle for the curve and the rings as well
 
