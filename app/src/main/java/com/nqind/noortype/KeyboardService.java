@@ -769,6 +769,7 @@ public final class KeyboardService extends InputMethodService
         finishWord();
         closePanel();
         ask("");
+        view.setClipToOutline(true);  // around it nothing is clipped, for the choices of a long press
         // Without the bar there has to be another way back.
         if (settings.compact && (view instanceof ClipPanel || view instanceof EditPanel)) view = withDone(view);
         panel = view;
