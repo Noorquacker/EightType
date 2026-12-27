@@ -35,6 +35,8 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
 | `app/.../KeyboardView.java` | Keys: layout, touches, the frames, and in which order things are drawn |
 | `app/.../TopBar.java`, `FlowBar.java` | The bar: the flowing text of Nintype (`FlowBar`), or slots, or a list. In compact mode the former is in the space bar, and `KeyboardView` gets its touches |
 | `app/.../WordPanel.java` | The menu of a held word: capitals, dictionary. `KeyboardService.openWord()` says what its buttons do |
+| `app/.../EmojiPanel.java`, `QuickEmoji.java`, `Blind.java` | All emoji; the recent ones while a finger is held; how the former slide over the keys |
+| `app/.../EmojiSearch.java`, `EmojiWords.java` | The search field above the keyboard and what it finds; which emoji fit a word |
 | `app/.../Strokes.java`, `Misreadings.java` | Touches of the word being typed; those of words that were corrected, in a file if the user wants |
 | `app/.../Rainbow.java`, `Shimmer.java` | Moving colors of the rainbow theme; its curve, that glows and bursts into streaks |
 | `app/.../Speed.java` | Words per minute for the space bar |
@@ -69,6 +71,8 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
   `super.onDestroy()`, which still calls `onFinishInputView()`.
 - Drawing is plain Canvas. Lengths of effects are in units of 1/540 of the width, as in Nintype (`KeyPainter.unit`). Bending needs Android 10
   (`Canvas.drawVertices`); before that, keys stay still. Frames only come while a word is open or something moves.
+- While emoji are searched, `getCurrentInputConnection()` is the search field, so everything types there. To reach the app, end the search
+  first. Nothing is learned from it.
 - Before anything is done with a word of the bar, the open one is finished (`KeyboardService.settle()`), because that moves the others.
 - How a word is written is in its flags; a new one gets them from its first use, without the capital that starts a sentence. In slide mode
   a tapped word is written as the dictionary has it, with what was tapped right after it in the suggestions; in peck mode it stays as it is.

@@ -1,12 +1,15 @@
 package com.nqind.noortype;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.GridView;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -20,6 +23,8 @@ final class EmojiPanel extends LinearLayout {
         void onEmojiBackspace();
 
         void onEmojiDone();
+
+        void onEmojiSearch();
     }
 
     private static final int COLUMNS = 8;
@@ -32,6 +37,7 @@ final class EmojiPanel extends LinearLayout {
     private final GridView grid;
     private final Page page = new Page();
     private int category;
+    private boolean leaving;
 
     EmojiPanel(Context context, Colors colors, Emoji emoji, Listener listener) {
         super(context);
@@ -47,6 +53,13 @@ final class EmojiPanel extends LinearLayout {
         TextView done = text("abc", 16);
         done.setOnClickListener(v -> listener.onEmojiDone());
         bar.addView(done, new LayoutParams(height * 5 / 4, height));
+        ImageView search = new ImageView(context);
+        search.setImageResource(R.drawable.search);
+        search.setImageTintList(ColorStateList.valueOf(colors.text));
+        search.setScaleType(ImageView.ScaleType.CENTER);
+        search.setContentDescription(context.getString(R.string.search_emoji));
+        search.setOnClickListener(v -> listener.onEmojiSearch());
+        bar.addView(search, new LayoutParams(height, height));
         tabs = new LinearLayout(context);
         HorizontalScrollView scroll = new HorizontalScrollView(context);
         scroll.setHorizontalScrollBarEnabled(false);
@@ -62,6 +75,16 @@ final class EmojiPanel extends LinearLayout {
         addView(grid, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         addView(bar);
         show(emoji.recent().isEmpty() ? 0 : RECENT);
+    }
+
+    /** From now on it is only to be seen: touches are for what is behind it. */
+    void leave() {
+        leaving = true;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        return !leaving && super.dispatchTouchEvent(event);
     }
 
     private void show(int category) {

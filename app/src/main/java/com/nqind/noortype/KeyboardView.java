@@ -42,6 +42,12 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         /** Enter is held or flicked down, or the space bar is held where no word is, while the words are there. */
         void onMenu();
 
+        /** The newest first */
+        List<String> recentEmoji();
+
+        /** One of these was chosen. */
+        void onQuickEmoji(String emoji, double time);
+
         void onKey(Kind key, String text, double time);
 
         void onFrame(double time, float elapsed);
@@ -90,6 +96,8 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private String[] choices;  // of a long press
     private float[] choiceBounds;
     private int chosen;
+    private QuickEmoji quick;  // while the next one is down
+    private Finger quickFinger;
     private double flashed = -1;
     private final Ease speed = new Ease();  // see Speed
     private double seconds;
@@ -213,9 +221,9 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
                 add(Kind.SHIFT, "", 0, top + 2 * row, side, row);
                 add(Kind.SYMBOLS, "123", 0, bottom, side, row);
                 if (settings.compact) {
-                    add(Kind.SPACE, "", side, bottom, (settings.period ? 5 : 6) * key, row);
-                    if (settings.period) add(Kind.TEXT, ".", side + 5 * key, bottom, key, row);
-                    add(Kind.PECK, "", side + 6 * key, bottom, key, row);
+                    add(Kind.PECK, "", side, bottom, key, row);
+                    add(Kind.SPACE, "", side + key, bottom, (settings.period ? 5 : 6) * key, row);
+                    if (settings.period) add(Kind.TEXT, ".", side + 6 * key, bottom, key, row);
                 } else {
                     add(Kind.EMOJI, "", side, bottom, key, row);
                     add(Kind.TEXT, ",", side + key, bottom, key, row);
@@ -339,6 +347,17 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
                 float x = event.getX(index), y = event.getY(index);
                 Finger finger = new Finger(find(x, y), x, y);
                 if (finger.key == null) break;
+                if (quick != null && quickFinger == null) {
+                    if (!quick.isEmpty()) {
+                        fingers.put(event.getPointerId(index), finger);
+                        quickFinger = finger;
+                        quick.enter();
+                        chooseQuick(Action.DOWN, x, y, time);
+                        start();
+                        break;
+                    }
+                    quick = null;
+                }
                 releaseHeld(finger.key, time);
                 fingers.put(event.getPointerId(index), finger);
                 feedback.press(this);
@@ -382,7 +401,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         if (!next.isLetter() && !inOrder(next)) return;
         for (int i = fingers.size() - 1; i >= 0; --i) {
             Finger held = fingers.valueAt(i);
-            if (!inOrder(held.key) && !flicked(held) || held.dragged) continue;
+            if (!inOrder(held.key) && !flicked(held) || held.dragged || held == quickFinger) continue;
             int pointer = fingers.keyAt(i);
             fingers.removeAt(i);
             send(held, Action.UP, pointer, held.x, held.y, time);
@@ -400,22 +419,26 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     }
 
     private void send(Finger finger, Action action, int pointer, float x, float y, double time) {
+        if (finger == quickFinger) {
+            chooseQuick(action, x, y, time);
+            return;
+        }
         KeyBox b = finger.key;
         leaveTraces(finger, action, pointer, x, y, time);
+        if (finger.done) return;
         if (b.isLetter()) {
             listener.onLetters(action, pointer, x, y, time);
         } else if (b.kind == Kind.TEXT) {
             listener.onSymbol(action, pointer, b.text, x, y, time);
         } else if (b.kind == Kind.BACKSPACE) {
             listener.onBackspace(action, x, y, getWidth() / 10f);
-        } else if (finger.done || b.kind == Kind.SPACE && dragSpace(finger, action, x, y)) {
+        } else if (b.kind == Kind.SPACE && dragSpace(finger, action, x, y) || b.kind == Kind.SYMBOLS && flickSymbols(finger, action, pointer, x, y, time)) {
             return;
         } else if (b.kind == Kind.ENTER && action == Action.DOWN) {
             waitForMenu(finger);
         } else if (action == Action.UP) {
             float right = x - finger.startX, down = y - finger.startY;
-            // To the right as in Nintype 1, up as in Nintype 2
-            if (b.kind == Kind.SYMBOLS && Math.max(right, -down) > b.bounds.height() / 2) {
+            if (b.kind == Kind.SYMBOLS && right > b.bounds.height() / 2) {
                 listener.onKey(Kind.EMOJI, "", time);
                 return;
             }
@@ -426,6 +449,53 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             String mark = settings.flicks ? mark(b, right, down) : "";
             if (mark.isEmpty() || !listener.onMark(mark)) listener.onKey(b.kind, b.text, time);
         }
+    }
+
+    /** Down for all emoji, as in Nintype 2, up for the ones used last. Neither waits until the finger is lifted. */
+    private boolean flickSymbols(Finger finger, Action action, int pointer, float x, float y, double time) {
+        if (action != Action.MOVE && action != Action.UP) return false;
+        float across = Math.abs(x - finger.startX), down = y - finger.startY, height = finger.key.bounds.height();
+        if (Math.abs(down) < across) return false;
+        if (down > height * 0.3f) {  // there is not much room
+            finger.done = true;
+            listener.onKey(Kind.EMOJI, "", time);
+            return true;
+        }
+        if (-down < height / 2 || quick != null) return false;
+        openQuick(finger, pointer, 0, listener.recentEmoji(), getContext().getString(R.string.no_recent), false, time);
+        chooseQuick(action, x, y, time);
+        return true;
+    }
+
+    private void openQuick(Finger finger, int pointer, float x, List<String> all, String none, boolean stays, double time) {
+        if (finger != null) leaveTraces(finger, Action.CANCEL, pointer, 0, 0, time);
+        quickFinger = finger;
+        float row = getHeight() / rows();
+        quick = new QuickEmoji(colors, all, none, stays, x, getWidth(), getHeight() - row, row, painter.unit, time);
+        feedback.hold(this);
+        start();
+    }
+
+    /** Emoji around x, for the finger that asked for them. If it only flicked, they stay to be tapped. @param none to be said without any */
+    void showEmoji(int pointer, float x, List<String> all, String none, double time) {
+        openQuick(fingers.get(pointer), pointer, x, all, none, true, time);
+    }
+
+    void hideEmoji() {
+        if (quickFinger != null) quickFinger.done = true;
+        quick = null;
+        quickFinger = null;
+        invalidate();
+    }
+
+    private void chooseQuick(Action action, float x, float y, double time) {
+        if (quick.move(x, y)) feedback.tick(this);
+        if (action == Action.MOVE || action == Action.DOWN) return;
+        String emoji = action == Action.UP ? quick.chosen() : "";
+        quickFinger = null;
+        if (quick.waits()) return;
+        quick = null;
+        if (!emoji.isEmpty()) listener.onQuickEmoji(emoji, time);
     }
 
     /** What a flick from this key stands for. */
@@ -506,7 +576,8 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         if (rainbow != null) rainbow.update(Math.min(elapsed, 0.1f), fingers.size() > 0);
         lastFrame = Math.max(time, lastFrame);
         speed.step(0.2f, Math.min(elapsed, 0.1f) * 60);
-        boolean moving = !speed.rests() || fingers.size() > 0 || time - flashed < FLASH + 0.1 || pulls.active() || traces.active() || curve.active(time);
+        boolean moving = !speed.rests() || fingers.size() > 0 || time - flashed < FLASH + 0.1 || pulls.active() || traces.active() || curve.active(time)
+                || quick != null && quick.rises(time);
         if (moving) invalidate();
         running = isAttachedToWindow() && (moving || !resting);
         if (running) Choreographer.getInstance().postFrameCallback(this);
@@ -539,6 +610,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         curve.draw(canvas, lastFrame);
         painter.drawLabels(canvas, pulls);
         for (KeyBox b : keys) if (b.kind == Kind.SPACE && settings.speed && speed.value > SLOWEST) painter.drawSpeed(canvas, speedBounds(b), speed.value, seconds);
+        if (quick != null) quick.draw(canvas, lastFrame);
         if (choices == null) traces.draw(canvas, lastFrame);
         else for (int i = 0; i < choices.length; ++i) {
             painter.drawChoice(canvas, new RectF(choiceBounds[4 * i], choiceBounds[4 * i + 1], choiceBounds[4 * i + 2], choiceBounds[4 * i + 3]), choices[i].charAt(0), i == chosen);

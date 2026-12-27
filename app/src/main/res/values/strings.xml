@@ -14,6 +14,9 @@
     <string name="peck_button">Peck</string>
     <string name="speed_button">Speed</string>
     <string name="recent">Recent</string>
+    <string name="no_recent">No recent emoji yet. Swipe down from 123 for all</string>
+    <string name="search_emoji">Search emoji</string>
+    <string name="no_emoji">No emoji for “%s”</string>
     <string name="no_clips">What you copy appears here. Hold a text to keep it.</string>
     <string name="clear_clips">Clear</string>
     <string name="undo">Undo</string>
@@ -54,6 +57,8 @@
     <string name="peck_password">No swiping in passwords</string>
     <string name="flicks">Flicks for punctuation</string>
     <string name="flicks_about">Like Nintype 2. Down from B, N or M is a period, down from C or V a comma. Up from backspace or enter is a question mark, down from backspace an exclamation mark. Down from enter is the menu. Down from shift is an exclamation mark as well</string>
+    <string name="emojify">Words to emoji</string>
+    <string name="emojify_about">Like Nintype: flick down from X, and choose what takes the place of the last word</string>
     <string name="misread">Save misread swipes</string>
     <string name="misread_about">When you correct a word, how your fingers moved and both words are kept, on this phone only, until you export or delete them. Never in private mode</string>
     <string name="misread_file">Misread swipes</string>
@@ -94,6 +99,7 @@
     <string name="light">Light on the edges of keys</string>
     <string name="curve">The word as a curve</string>
     <string name="cursor">Disc and rings at the finger</string>
+    <string name="blind">Emoji slide down over the keys</string>
     <string name="ticks">Tick while sliding</string>
     <string name="feel">Feel</string>
     <string name="vibration">Vibration</string>

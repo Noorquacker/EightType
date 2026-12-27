@@ -36,11 +36,12 @@ import com.nqind.noortype.engine.SwipeKeyboard.Suggestion;
  * punctuation mark or a pause ends it.
  */
 public final class KeyboardService extends InputMethodService
-        implements KeyboardView.Listener, FlowBar.Listener, EmojiPanel.Listener, EditPanel.Listener, SharedPreferences.OnSharedPreferenceChangeListener {
+        implements KeyboardView.Listener, FlowBar.Listener, EmojiPanel.Listener, EmojiSearch.Listener, EditPanel.Listener, SharedPreferences.OnSharedPreferenceChangeListener {
     private static final int CONTEXT = 200, SHOWN = 6, SHOWN_WORDS = 15;
     private static final double RESTORABLE = 8;  // seconds
     private static final int NONE = -1;
     private static final String COMMA = "cv", PERIOD = "bnm";  // flicked down from these letters
+    private static final String EMOJIFY = "emojify";  // from x, instead of a mark
     private static final String PUNCTUATION = "?!'\"-:;@";  // on the period key
 
     private SwipeKeyboard incognito, keyboard;  // the latter is the former or that of Learned
@@ -52,13 +53,16 @@ public final class KeyboardService extends InputMethodService
     private Colors colors;
     private Clips clips;
     private Emoji emoji;
-    private View column;  // what is visible
+    private LinearLayout column;  // what is visible
     private TopBar bar;
     private FlowBar flow;  // in the bar or in the space bar; null for the other kinds of bars
     private ImageView peckButton;
     private FrameLayout area;  // of the keys, or a panel in front of them
     private KeyboardView keys;
     private View panel;
+    private Blind blind;  // that the emoji come with, or null
+    private EmojiSearch search;  // above it all, or null; see getCurrentInputConnection()
+    private FlowBar.Column emojified;  // the word that emoji are shown for, or null
 
     private String before = "";  // the cursor, without the word being typed
     private Suggestion[] typed = {};  // what the strokes may stand for
@@ -109,6 +113,7 @@ public final class KeyboardService extends InputMethodService
         super.onCreate();
         keyboard = Learned.keyboard(this);
         clips = new Clips(this);
+        emoji = new Emoji(this);
         readSettings();
         Settings.preferences(this).registerOnSharedPreferenceChangeListener(this);
     }
@@ -142,8 +147,11 @@ public final class KeyboardService extends InputMethodService
         finishWord();
         readSettings();
         if (keys == null) return;
-        if (!Settings.PECK.equals(name) && !Settings.AUTOSPACE.equals(name)) setInputView(onCreateInputView());
-        if (isInputViewShown()) start(getCurrentInputEditorInfo());
+        if (!Settings.PECK.equals(name) && !Settings.AUTOSPACE.equals(name)) {
+            closeSearch();
+            setInputView(onCreateInputView());
+        }
+        if (isInputViewShown()) start(search != null ? search.info : getCurrentInputEditorInfo());
     }
 
     @Override
@@ -183,10 +191,16 @@ public final class KeyboardService extends InputMethodService
         // The choices of a long press reach above it.
         FrameLayout root = new FrameLayout(this);
         root.setClipChildren(false);
-        FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        place.topMargin = Math.round(2 * settings.rowHeight(getResources().getDisplayMetrics()));
-        root.addView(column, place);
+        root.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        leaveRoom(0);
         return root;
+    }
+
+    /** Two rows for choices. @param used what is there already, or a wide screen would be too low */
+    private void leaveRoom(int used) {
+        FrameLayout.LayoutParams place = (FrameLayout.LayoutParams) column.getLayoutParams();
+        place.topMargin = Math.max(Math.round(2 * settings.rowHeight(getResources().getDisplayMetrics())) - used, 0);
+        column.setLayoutParams(place);
     }
 
     @Override
@@ -202,6 +216,7 @@ public final class KeyboardService extends InputMethodService
     @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
+        closeSearch();
         if (!restarting) peckAddress = true;
         start(info);
     }
@@ -220,7 +235,7 @@ public final class KeyboardService extends InputMethodService
         closePanel();
         setPecking(address ? peckAddress : settings.peck);
         boolean wanted = (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)) != 0;
-        capitals = !address && (settings.capitals.equals("always") && text || settings.capitals.equals("field") && wanted);
+        capitals = !address && search == null && (settings.capitals.equals("always") && text || settings.capitals.equals("field") && wanted);
         keyboard.setWriting(capitals, curlyQuotes());
         int action = info.imeOptions & EditorInfo.IME_MASK_ACTION;
         boolean newLine = action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
@@ -249,6 +264,7 @@ public final class KeyboardService extends InputMethodService
     @Override
     public void onFinishInputView(boolean finishing) {
         super.onFinishInputView(finishing);
+        closeSearch();
         finishWord();
         keys.rest();
         speed.reset();
@@ -277,6 +293,7 @@ public final class KeyboardService extends InputMethodService
     /** The cursor is somewhere else. */
     private void startOver() {
         closeWord();
+        keys.hideEmoji();
         keyboard.clear();
         strokes.next();
         typed = offered = new Suggestion[0];
@@ -345,7 +362,19 @@ public final class KeyboardService extends InputMethodService
         Suggestion[] all = keyboard.suggestions(SHOWN, now);
         // What is tapped after John' is an ending, and no word that could be misspelled. The last one is without capitals of its own.
         if (afterApostrophe()) for (Suggestion s : all) if (s.literal) all = new Suggestion[] {s};
+        if (search != null) literalFirst(all);
         show(all);
+    }
+
+    /** For a search, tapped letters may be the beginning of any word. */
+    private static void literalFirst(Suggestion[] all) {
+        for (int i = all.length - 1; i > 0; --i) {
+            if (!all[i].literal) continue;
+            Suggestion typed = all[i];
+            System.arraycopy(all, 0, all, 1, i);
+            all[0] = typed;
+            return;
+        }
     }
 
     private void show(Suggestion[] suggestions) {
@@ -375,7 +404,7 @@ public final class KeyboardService extends InputMethodService
     }
 
     private boolean recording() {
-        return misreadings != null && !secret;
+        return misreadings != null && !secret && search == null;
     }
 
     private void choose(String text) {
@@ -388,7 +417,7 @@ public final class KeyboardService extends InputMethodService
         touchedBefore = touchedAfter = "";
         boolean ending = afterApostrophe();
         apply(keyboard.insertWord(before, text));  // takes the place of the composing text
-        if (ending || address && !pecked.isEmpty()) {  // nothing to learn from
+        if (ending || search != null || address && !pecked.isEmpty()) {  // nothing to learn from
             keyboard.clear();
             keyboard.setTextBefore(before, now);
         } else if (!pecked.isEmpty()) {
@@ -438,6 +467,7 @@ public final class KeyboardService extends InputMethodService
 
     private void show() {
         if (keys == null) return;
+        if (search != null) search.show(before + composing());
         showShift();
         keys.showWord(typed.length > 0 && !pecking ? typed[0].text : "");
         bar.setOn(peckButton, pecking || plain);
@@ -551,7 +581,7 @@ public final class KeyboardService extends InputMethodService
 
     @Override
     public boolean onHold(FlowBar.Column column) {
-        FlowBar.Column settled = isWord(column.word) ? settle(column) : null;
+        FlowBar.Column settled = isWord(column.word) && search == null ? settle(column) : null;
         if (settled == null) return false;
         openWord(settled.word, settled.word, before.substring(0, settled.start), s -> onChoose(settled, s));
         return true;
@@ -720,6 +750,8 @@ public final class KeyboardService extends InputMethodService
     // Panels
 
     private void openPanel(View view) {
+        endSearch();
+        keys.hideEmoji();
         finishWord();
         closePanel();
         ask("");
@@ -727,6 +759,16 @@ public final class KeyboardService extends InputMethodService
         if (settings.compact && (view instanceof ClipPanel || view instanceof EditPanel)) view = withDone(view);
         panel = view;
         area.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, keys.getHeight()));
+        if (view instanceof EmojiPanel && settings.blind) {
+            blind = new Blind(view, keys.getWidth(), keys.getHeight());
+            blind.down(this::hideKeys);
+        } else {
+            hideKeys();
+        }
+    }
+
+    /** Behind a panel */
+    private void hideKeys() {
         keys.setVisibility(View.INVISIBLE);
         placeFlow();
     }
@@ -747,10 +789,20 @@ public final class KeyboardService extends InputMethodService
     }
 
     private void closePanel() {
-        if (panel != null) area.removeView(panel);
+        View old = panel;
+        Blind up = blind;
+        blind = null;
         panel = null;
         keys.setVisibility(View.VISIBLE);
         placeFlow();
+        if (old == null) return;
+        FrameLayout from = area;  // this may be another one when it is up
+        if (up == null) {
+            from.removeView(old);
+            return;
+        }
+        ((EmojiPanel) old).leave();
+        up.up(() -> from.removeView(old));
     }
 
     private void togglePanel(Class<? extends View> type) {
@@ -759,7 +811,6 @@ public final class KeyboardService extends InputMethodService
             return;
         }
         if (type == EmojiPanel.class) {
-            if (emoji == null) emoji = new Emoji(this);
             openPanel(new EmojiPanel(this, colors, emoji, this));
         } else if (type == ClipPanel.class) {
             openPanel(new ClipPanel(this, colors, clips, this::insert));
@@ -808,7 +859,9 @@ public final class KeyboardService extends InputMethodService
 
     /** After a change of how words are typed: the next one still gets its space. */
     private void goOn() {
-        if (settings.autospace && !before.isEmpty() && Character.isLetterOrDigit(before.charAt(before.length() - 1))) keyboard.expectSpace();
+        char last = before.isEmpty() ? ' ' : before.charAt(before.length() - 1);
+        boolean emoji = Character.isSurrogate(last) || last == '\ufe0f';
+        if (settings.autospace && (emoji || Character.isLetterOrDigit(last))) keyboard.expectSpace();
     }
 
     /** Any text that is not typed. */
@@ -819,6 +872,116 @@ public final class KeyboardService extends InputMethodService
         keyboard.setTextBefore(before, now);
         lastWord = "";
         show();
+    }
+
+    @Override
+    public List<String> recentEmoji() {
+        emojified = null;
+        return emoji.recent();
+    }
+
+    @Override
+    public void onQuickEmoji(String text, double time) {
+        now = time;
+        FlowBar.Column word = emojified;
+        emojified = null;
+        waiting.add(() -> {
+            finishWord();
+            emoji.used(text);
+            if (word == null) onEmoji(text);
+            else putEmoji(word, text);
+        });
+        strokesDone();
+    }
+
+    /** What to show for the last word, once the finger is far enough below x. False if it is not, or this is something else. */
+    private boolean emojify(int pointer) {
+        if (!markBelow(pointer).equals(EMOJIFY) || !isFlickedDown(pointer)) return false;
+        float x = strokes.start(pointer)[0];
+        keyboard.cancel(pointer);
+        strokes.cancel(pointer);
+        strokesDone();
+        if (keyboard.isTouching()) return true;  // a word is not done yet
+        finishWord();
+        List<FlowBar.Column> all = columns();
+        FlowBar.Column last = all.isEmpty() ? null : all.get(all.size() - 1);
+        if (last == null || !isWord(last.word)) {
+            keys.showEmoji(pointer, x, recentEmoji(), getString(R.string.no_recent), now);
+            return true;
+        }
+        emojified = last;
+        List<String> found = emoji.find(last.word, false, QuickEmoji.MOST);
+        keys.showEmoji(pointer, x, found, getString(R.string.no_emoji, last.word), now);
+        return true;
+    }
+
+    /** In place of a word. There is nothing to learn from that. */
+    private void putEmoji(FlowBar.Column word, String text) {
+        InputConnection field = getCurrentInputConnection();
+        boolean inside = word.end == before.length();  // or right behind it
+        String there = word.end > before.length() ? "" : before.substring(word.start, word.end) + (inside ? touchedAfter : "");
+        if (field == null || !there.equals(word.word)) return;
+        String tail = before.substring(word.end);
+        int length = before.length() - word.start, after = inside ? touchedAfter.length() : 0;
+        before = before.substring(0, word.start) + text + tail;
+        field.beginBatchEdit();
+        field.deleteSurroundingText(length, after);
+        field.commitText(text + tail, 1);
+        field.endBatchEdit();
+        keyboard.resetSpacing();
+        keyboard.setTextBefore(before, now);
+        if (tail.isEmpty() && settings.autospace) keyboard.expectSpace();
+        lastWord = touchedBefore = touchedAfter = "";
+        offered = new Suggestion[0];
+        show();
+    }
+
+    // Searching emoji: until that is over, all that is typed goes there.
+
+    @Override
+    public InputConnection getCurrentInputConnection() {
+        return search != null ? search.field : super.getCurrentInputConnection();
+    }
+
+    @Override
+    public void onEmojiSearch() {
+        closePanel();
+        finishWord();
+        search = new EmojiSearch(this, settings, colors, emoji, this);
+        column.addView(search, 0);
+        leaveRoom(search.height);
+        start(search.info);
+    }
+
+    @Override
+    public void onFound(String text) {
+        endSearch();
+        now = System.currentTimeMillis() / 1000.0;
+        emoji.used(text);
+        onEmoji(text);
+    }
+
+    @Override
+    public void onSearchDone() {
+        endSearch();
+        goOn();
+    }
+
+    /** And back to the field of the app */
+    private void endSearch() {
+        if (search == null) return;
+        closeSearch();
+        start(getCurrentInputEditorInfo());
+    }
+
+    /** What is in there was only for the search. */
+    private void closeSearch() {
+        if (search == null) return;
+        typed = new Suggestion[0];
+        waiting.clear();
+        column.removeView(search);
+        leaveRoom(0);
+        search = null;
     }
 
     @Override
@@ -872,7 +1035,7 @@ public final class KeyboardService extends InputMethodService
 
     /** Over the space bar */
     private void placeFlow() {
-        RectF at = panel == null && settings.compact ? keys.wordBounds() : null;
+        RectF at = keys.getVisibility() == View.VISIBLE && settings.compact ? keys.wordBounds() : null;
         if (!settings.compact) return;
         flow.setVisibility(at == null ? View.INVISIBLE : View.VISIBLE);
         if (at == null) return;
@@ -918,7 +1081,9 @@ public final class KeyboardService extends InputMethodService
                 if (!plain) strokes.down(pointer, x, y, time);
             } else if (action == KeyboardView.Action.MOVE) {
                 keyboard.move(pointer, x, y, time);
-                if (strokes.move(pointer, x, y, time) > width / 10 && markBelow(pointer).isEmpty()) slide(pointer);
+                double way = strokes.move(pointer, x, y, time);
+                if (!plain && emojify(pointer)) return;
+                if (way > width / 10 && markBelow(pointer).isEmpty()) slide(pointer);
             } else if (action == KeyboardView.Action.UP && isFlickedDown(pointer)) {
                 typeMarkBelow(pointer);
                 return;
@@ -962,6 +1127,7 @@ public final class KeyboardService extends InputMethodService
             case MOVE:
                 keyboard.move(pointer, x, y, time);
                 strokes.move(pointer, x, y, time);
+                if (emojify(pointer)) return;
                 break;
             case UP:
                 if (isFlickedDown(pointer)) {
@@ -997,10 +1163,11 @@ public final class KeyboardService extends InputMethodService
 
     /** What the finger stands for if it goes on straight down, or "". */
     private String markBelow(int pointer) {
-        if (!settings.flicks || plain || numeric || !strokes.goesDown(pointer, width * 0.04f)) return "";
+        if (!settings.flicks && !settings.emojify || plain || numeric || !strokes.goesDown(pointer, width * 0.04f)) return "";
         float[] start = strokes.start(pointer);
         int key = keyAt(start[0], start[1]);
-        return key < 0 ? "" : COMMA.indexOf(letters[key]) >= 0 ? "," : PERIOD.indexOf(letters[key]) >= 0 ? "." : "";
+        if (key >= 0 && letters[key] == 'x') return settings.emojify && !address && search == null ? EMOJIFY : "";
+        return key < 0 || !settings.flicks ? "" : COMMA.indexOf(letters[key]) >= 0 ? "," : PERIOD.indexOf(letters[key]) >= 0 ? "." : "";
     }
 
     /** It is on the row below, and did not just roll there. */
@@ -1014,6 +1181,7 @@ public final class KeyboardService extends InputMethodService
 
     /** That stroke is no part of a word. */
     private void typeMarkBelow(int pointer) {
+        if (emojify(pointer)) return;
         String mark = markBelow(pointer);
         keyboard.cancel(pointer);
         strokes.cancel(pointer);
@@ -1220,6 +1388,10 @@ public final class KeyboardService extends InputMethodService
     }
 
     private void enter() {
+        if (search != null) {
+            if (!search.first().isEmpty()) onFound(search.first());
+            return;
+        }
         finishWord();
         if (sendDefaultEditorAction(true)) return;
         before += "\n";

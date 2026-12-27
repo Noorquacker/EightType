@@ -11,7 +11,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** The emoji that the phone can show, by category, and the ones used last. */
 final class Emoji {
@@ -28,7 +30,7 @@ final class Emoji {
             this.text = text;
         }
 
-        List<String> all() {
+        synchronized List<String> all() {
             if (all != null) return all;
             Paint paint = new Paint();
             all = new ArrayList<>();
@@ -39,20 +41,43 @@ final class Emoji {
     }
 
     final List<Category> categories = new ArrayList<>();
+    private final Context context;
+    private EmojiWords words;  // until it is needed, or the thread below is done
     private final SharedPreferences saved;
     private final List<String> recent = new ArrayList<>();
 
     Emoji(Context context) {
+        this.context = context;
         saved = context.getSharedPreferences("emoji", Context.MODE_PRIVATE);
         for (String s : saved.getString("recent", "").split(" ")) if (!s.isEmpty()) recent.add(s);
-        try (InputStream in = context.getAssets().open("emoji.tsv")) {
-            for (String line : new String(Learned.readAll(in), StandardCharsets.UTF_8).split("\n")) {
-                int tab = line.indexOf('\t');
-                categories.add(new Category(line.substring(0, tab), line.substring(tab + 1)));
-            }
+        for (String line : read("emoji.tsv").split("\n")) {
+            int tab = line.indexOf('\t');
+            categories.add(new Category(line.substring(0, tab), line.substring(tab + 1)));
+        }
+        // Asking the font takes a moment, and nobody should have to wait for that.
+        new Thread(this::words, "emoji").start();
+    }
+
+    private String read(String file) {
+        try (InputStream in = context.getAssets().open(file)) {
+            return new String(Learned.readAll(in), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new IllegalStateException("the emoji are part of the app", e);
         }
+    }
+
+    private synchronized EmojiWords words() {
+        if (words != null) return words;
+        Set<String> shown = new HashSet<>();
+        for (Category c : categories) shown.addAll(c.all());
+        return words = new EmojiWords(read("emoji_words.tsv"), shown);
+    }
+
+    /** By name, or other words for them, the best first. @param unfinished whether more letters may follow */
+    List<String> find(String text, boolean unfinished, int most) {
+        List<String> found = words().find(text, unfinished, recent, most);
+        found.replaceAll(s -> toned(s, tone()));
+        return found;
     }
 
     List<String> recent() {

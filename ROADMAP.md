@@ -19,6 +19,11 @@ The goal: somebody who loved Nintype can switch without missing it. In order of 
       capitals, just once or from now on. In compact mode as well, where the space bar only opens its own menu if no word is under the
       finger. Tapping a word lists all others. Known words get their capitals even if they are tapped in slide mode (london, London)
 
+- [x] Emoji as in Nintype 2: swiping down from 123 opens them, and they slide down over the keys. Swiping up shows the recent ones as in
+      Nintype 1, only while the finger is down. In compact mode, the peck key is left of the space bar
+
+- [x] Search in the emoji menu, and emojify: a flick down from X shows emoji for the last word, and the one that is chosen takes its place
+
 NinType 2 features would be interesting if I could get my hands on the project. It's free now!
 
 The rest of this are AI-generated
@@ -33,7 +38,7 @@ The rest of this are AI-generated
 - [x] Swipes that were corrected can be saved and exported, to be replayed here (`cargo run --release --example replay`)
 - [x] Flicks for punctuation as in Nintype 2 (off by default), as somebody with an iPhone reported them: B, N, M down for a period, C, V down for
       a comma, backspace and enter up for ?, backspace down for !, enter down for the menu. Ours as well: shift down for !
-- [x] Swiping up (Nintype 2) or right (Nintype 1) from 123 opens the emoji
+- [x] Swiping right from 123 opens the emoji
 - [x] Address bars show that they are in peck mode, and it can be switched off there
 - [ ] Go through the owner's misread swipes. Letters that were left out are the weakest point in simulation
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
@@ -69,8 +74,6 @@ how much each is active.
 
 ## Later
 
-- [ ] Swiping right from 123: the quick emoji selector of Nintype 1 instead of the whole emoji panel, as an option
-- [ ] Words to emoji, emoji search
 - [ ] Selecting text by dragging from backspace
 - [ ] Corrections for pecked words
 - [x] Typing speed in the space bar

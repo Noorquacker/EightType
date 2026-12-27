@@ -10,7 +10,7 @@ import android.util.DisplayMetrics;
 final class Settings {
     static final String AUTOSPACE = "pauses", PECK = "peck", SPEED = "speed", COMPACT = "compact";
 
-    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, compact, period, flicks;
+    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, compact, period, flicks, emojify;
     final float pause, hold;  // seconds
     final float barHeight;  // 1 is usual
     private final float height;  // of a row, as a part of the keyboard's width
@@ -19,7 +19,7 @@ final class Settings {
     final String capitals, theme, accent, vibration;
 
     // What moves
-    final boolean trail, cursor;
+    final boolean trail, cursor, blind;
     final float jiggle;  // see Pulls
     final float sink, light;  // from 0 to 1
     final String curve;  // "off", "colorful", "plain" or "thin"
@@ -40,12 +40,14 @@ final class Settings {
         compact = s.getBoolean(COMPACT, false);
         period = s.getBoolean("period", true);
         flicks = s.getBoolean("flicks", false);
+        emojify = s.getBoolean("emojify", true);
         theme = s.getString("theme", "classic");
         accent = s.getString("accent", "blue");
         borders = s.getBoolean("borders", true);
         hints = s.getBoolean("hints", true);
         trail = s.getBoolean("trail", true);
         cursor = s.getBoolean("cursor", true);
+        blind = s.getBoolean("blind", true);
         jiggle = s.getInt("jiggle", 3);
         sink = s.getInt("sink", 0) / 100f;
         light = s.getInt("light", 60) / 100f;
