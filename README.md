@@ -7,7 +7,11 @@ Early days: it is good enough for daily typing in English, has the first of the 
 its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 
 <img src="docs/typing.gif" alt="Two thumbs swipe and tap: I love typing on this keyboard!" width="360">
-<img src="docs/rainbow.png" alt="The black theme with rainbow colors around the finger" width="360">
+
+It also has a compact top bar in the style of Nintype 2, where the words flow through the space bar, and its flick gestures for punctuation:
+here, down from backspace for the exclamation mark.
+
+<img src="docs/typing-compact.gif" alt="The same sentence in compact mode, in the black theme with rainbow colors around the fingers" width="360">
 
 ## What it does
 
