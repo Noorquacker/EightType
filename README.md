@@ -6,7 +6,7 @@ let short pauses put the spaces.
 Early days: it is good enough for daily typing in English, has the first of the effects that made Nintype pretty, and lacks some of
 its adjustments. [ROADMAP.md](ROADMAP.md) says what is next.
 
-<img src="docs/keyboard.png" alt="The word hello, swiped, as a curve through its letters" width="360">
+<img src="docs/typing.gif" alt="Two thumbs swipe and tap: I love typing on this keyboard!" width="360">
 <img src="docs/rainbow.png" alt="The black theme with rainbow colors around the finger" width="360">
 
 ## What it does
