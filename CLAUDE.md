@@ -39,6 +39,9 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
 | `app/.../EmojiSearch.java`, `EmojiWords.java` | The search field above the keyboard and what it finds; which emoji fit a word |
 | `app/.../Characters.java` | What is one character and what is one word in the text: emoji of several parts, for the bar and backspace |
 | `app/.../Strokes.java`, `Misreadings.java` | Touches of the word being typed; those of words that were corrected, in a file if the user wants |
+| `app/.../Theme.java`, `Themes.java`, `Colors.java` | A theme as data and as text; the ready-made ones and those of the user; what is drawn with, after the settings had their say |
+| `app/.../ThemesActivity.java`, `ThemeActivity.java`, `ThemePreview.java`, `ColorPicker.java` | Choosing and changing themes, with the real `KeyboardView` as the picture |
+| `app/.../ShiftTaps.java` | What taps on shift do |
 | `app/.../Rainbow.java`, `Shimmer.java` | Moving colors of the rainbow theme; its curve, that glows and bursts into streaks |
 | `app/.../Speed.java` | Words per minute for the space bar |
 | `app/.../KeyPainter.java`, `KeyMesh.java`, `Pulls.java` | Keys as pictures that bend: `Pulls` says how far each point moves, the mesh does it |
@@ -67,6 +70,13 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
 ## Good to know
 
 - **The pause decides a lot.** Default 250 ms; the owner uses 90. Test with both. With 250, taps 180 ms apart are one word.
+- Flicks and long presses share one menu (`accents.rs`). What a flick from a letter offers is a text, the default first:
+  `KeyboardService.flickOf()`. Only the top row has flicks up, because from the others that is a swipe ("lo").
+- In peck mode, nothing is changed or added to what is typed: no spaces, no curly quotes, no period for two spaces. The owner wants that from Nintype 1.
+- Caps lock lasts until shift is tapped or the field changes. The engine forgets it with `setTextBefore()`, so call `tellBefore()` instead.
+- A theme of the user is a setting named `theme/` and its name, with the text as the value. A new part of a theme is a line in `Theme.Part`,
+  one in `Colors`, and a string; old texts get its usual value. When the drawing changes, compare pictures of the ready-made themes.
+- The emulator with `-gpu swiftshader_indirect` crashes when the color picker opens. With `-gpu host` it does not.
 - `onUpdateSelection` comes late, and for fields in the same process at once, even before `commitText` returns.
 - Passwords are typed letter by letter and never reach the engine. Fields for addresses begin in peck mode, but browsers also search there, so
   swiping works; no capitals or spaces by themselves, and what is pecked there is not learned. Private mode has an engine of its own; close it only after

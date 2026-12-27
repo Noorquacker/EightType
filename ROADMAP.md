@@ -24,6 +24,13 @@ The goal: somebody who loved Nintype can switch without missing it. In order of 
 
 - [x] Search in the emoji menu, and emojify: a flick down from X shows emoji for the last word, and the one that is chosen takes its place
 
+- [x] Shift goes between on and off, and two quick taps always are caps lock, until the next tap. Also inside a pecked word (iOS)
+- [x] Shift that was tapped stays as it is when peck mode is entered or left. Auto capitalization can be found under that name in the settings
+- [x] Flicking up from the top row opens the menu of a long press, with the finger on the digit. Flicks down for punctuation have the same
+      menu, and long rows of accents (A, O) stay on the screen
+- [ ] More symbols next to the ones that are flicked down, such as / : ; as Nintype 2 has them. The owner will look up the layout; do not guess
+- [x] What is pecked stays as it is, as in Nintype 1: no spaces, curly quotes or periods that were not typed (S&T)
+
 NinType 2 features would be interesting if I could get my hands on the project. It's free now!
 
 The rest of this are AI-generated
