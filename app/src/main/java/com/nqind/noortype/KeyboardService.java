@@ -74,7 +74,7 @@ public final class KeyboardService extends InputMethodService
     // For web and mail addresses, where browsers also search: letters are pecked until the user swipes or switches that off.
     private boolean address, peckAddress;
     // Pressed while a finger was still busy with the word before
-    private boolean shiftWaiting;
+    private Shift nextShift;  // or null
     private final ArrayDeque<Runnable> waiting = new ArrayDeque<>();
     private int quote = NONE;  // the finger that may type an apostrophe outside of a word
     private float quoteX, quoteY;
@@ -107,6 +107,8 @@ public final class KeyboardService extends InputMethodService
     private final Strokes strokes = new Strokes();
     private Misreadings misreadings;  // null if they are not wanted
     private double lifted;  // when the last stroke was done
+    private final ShiftTaps shiftTaps = new ShiftTaps();
+    private boolean shiftTapped;  // so what it is now was not decided by the text before the cursor
 
     @Override
     public void onCreate() {
@@ -147,11 +149,14 @@ public final class KeyboardService extends InputMethodService
         finishWord();
         readSettings();
         if (keys == null) return;
+        Shift chosen = shiftTapped || keyboard.shift() == Shift.LOCK ? keyboard.shift() : null;
         if (!Settings.PECK.equals(name) && !Settings.AUTOSPACE.equals(name)) {
             closeSearch();
             setInputView(onCreateInputView());
         }
-        if (isInputViewShown()) start(search != null ? search.info : getCurrentInputEditorInfo());
+        if (!isInputViewShown()) return;
+        start(search != null ? search.info : getCurrentInputEditorInfo());
+        if (chosen != null && !plain) shift(chosen);
     }
 
     @Override
@@ -244,6 +249,7 @@ public final class KeyboardService extends InputMethodService
         numeric = !text && type != InputType.TYPE_NULL;
         keys.show(numeric ? Page.SYMBOLS : Page.LETTERS);
         showSpeed();
+        keyboard.setShift(Shift.NONE);
         startOver();
     }
 
@@ -300,13 +306,14 @@ public final class KeyboardService extends InputMethodService
         lastWord = asked = "";
         deleted.clear();
         capitalNext = false;
-        shiftWaiting = strokesChanged = false;
+        strokesChanged = false;
+        nextShift = null;
         waiting.clear();
         InputConnection field = getCurrentInputConnection();
         if (field != null) field.finishComposingText();
         CharSequence text = field == null || plain ? null : field.getTextBeforeCursor(CONTEXT, 0);
         before = text == null ? "" : text.toString();
-        keyboard.setTextBefore(before, now);
+        tellBefore();
         if (plain) keyboard.setShift(Shift.NONE);  // a password is no sentence
         keyboard.resetSpacing();
         CharSequence rest = field == null || plain ? null : field.getTextAfterCursor(CONTEXT, 0);
@@ -315,6 +322,14 @@ public final class KeyboardService extends InputMethodService
         touchedBefore = word == null ? "" : before.substring(word.start);
         touchedAfter = word != null && word.emoji ? "" : after.substring(0, Characters.endOfLetters(after));
         show();
+    }
+
+    /** To the engine. Only shift itself, or another field, ends capitals only. */
+    private void tellBefore() {
+        boolean locked = keyboard.shift() == Shift.LOCK;
+        shiftTapped = false;
+        keyboard.setTextBefore(before, now);
+        if (locked) keyboard.setShift(Shift.LOCK);
     }
 
     private static String tail(String text, int length) {
@@ -410,14 +425,16 @@ public final class KeyboardService extends InputMethodService
         touchedBefore = touchedAfter = "";
         boolean ending = afterApostrophe();
         apply(keyboard.insertWord(before, text));  // takes the place of the composing text
+        if (pecking) keyboard.resetSpacing();  // nothing comes after it that is not pecked
         if (ending || search != null || address && !pecked.isEmpty()) {  // nothing to learn from
             keyboard.clear();
-            keyboard.setTextBefore(before, now);
+            tellBefore();
         } else if (!pecked.isEmpty()) {
             keyboard.commitPecked(pecked, text, now);
         } else {
             keyboard.commit(text, now);
         }
+        shiftTapped = false;
         lastWord = ending ? "" : text;
         deleted.clear();
         show();
@@ -450,7 +467,7 @@ public final class KeyboardService extends InputMethodService
         before = before.substring(0, before.length() - start);
         String insert = keyboard.insertWord(before, text).insert;  // the next word gets a space
         before = tail(before + insert, CONTEXT);
-        keyboard.setTextBefore(before, now);
+        tellBefore();
         field.beginBatchEdit();
         field.deleteSurroundingText(start, end);
         field.commitText(insert, 1);
@@ -492,9 +509,14 @@ public final class KeyboardService extends InputMethodService
 
     /** The capital letter is used up as soon as a word is begun; what is pressed after that is about the next one. */
     private void showShift() {
+        keys.setShift(shownShift());
+    }
+
+    private Shift shownShift() {
+        if (nextShift != null) return nextShift;
+        if (capitalNext) return Shift.NEXT;
         boolean begun = typed.length > 0 || !pecking && !plain && keyboard.isTouching();
-        Shift shift = begun && keyboard.shift() == Shift.NEXT ? Shift.NONE : keyboard.shift();
-        keys.setShift(shiftWaiting ? next(shift) : shift);
+        return begun && keyboard.shift() == Shift.NEXT ? Shift.NONE : keyboard.shift();
     }
 
     // The flowing text
@@ -605,10 +627,6 @@ public final class KeyboardService extends InputMethodService
 
     private void showSpeed() {
         if (settings.speed && keys != null) keys.showSpeed(speed.wordsPerMinute(), speed.seconds());
-    }
-
-    private static Shift next(Shift shift) {
-        return Shift.values()[(shift.ordinal() + 1) % Shift.values().length];
     }
 
     /** Like the original: another word, the word, and one that it may become. */
@@ -847,7 +865,7 @@ public final class KeyboardService extends InputMethodService
         secret = !secret;
         useKeyboard(false);
         startOver();
-        goOn();
+        if (!pecking) goOn();
     }
 
     /** After an emoji or a change of how words are typed: the next one gets its space. */
@@ -862,7 +880,7 @@ public final class KeyboardService extends InputMethodService
         now = System.currentTimeMillis() / 1000.0;
         apply(new SwipeKeyboard.Edit(0, text));
         keyboard.resetSpacing();
-        keyboard.setTextBefore(before, now);
+        tellBefore();
         lastWord = "";
         show();
     }
@@ -922,8 +940,8 @@ public final class KeyboardService extends InputMethodService
         field.commitText(text + tail, 1);
         field.endBatchEdit();
         keyboard.resetSpacing();
-        keyboard.setTextBefore(before, now);
-        if (tail.isEmpty() && settings.autospace) keyboard.expectSpace();
+        tellBefore();
+        if (tail.isEmpty() && settings.autospace && !pecking) keyboard.expectSpace();
         lastWord = touchedBefore = touchedAfter = "";
         offered = new Suggestion[0];
         show();
@@ -957,7 +975,7 @@ public final class KeyboardService extends InputMethodService
     @Override
     public void onSearchDone() {
         endSearch();
-        goOn();
+        if (!pecking) goOn();
     }
 
     /** And back to the field of the app */
@@ -981,9 +999,9 @@ public final class KeyboardService extends InputMethodService
     public void onEmoji(String text) {
         // Like a word of its own, but several belong together.
         char last = before.isEmpty() ? ' ' : before.charAt(before.length() - 1);
-        boolean apart = settings.autospace && !plain && (Character.isLetterOrDigit(last) || ".,!?".indexOf(last) >= 0);
+        boolean apart = settings.autospace && !plain && !pecking && (Character.isLetterOrDigit(last) || ".,!?".indexOf(last) >= 0);
         insert(apart ? " " + text : text);
-        goOn();
+        if (!pecking) goOn();
     }
 
     @Override
@@ -1065,6 +1083,7 @@ public final class KeyboardService extends InputMethodService
         if (action == KeyboardView.Action.DOWN) {
             lastPointer = pointer;
             symbol = null;
+            shiftTaps.interrupt();
         }
         if (!asked.isEmpty()) ask("");
         if (plain || pecking) {
@@ -1208,6 +1227,7 @@ public final class KeyboardService extends InputMethodService
         if (action == KeyboardView.Action.DOWN) {
             lastPointer = pointer;
             symbol = text;
+            shiftTaps.interrupt();
             keyboard.down(pointer, x, y, time);
         } else if (action == KeyboardView.Action.MOVE) {
             keyboard.move(pointer, x, y, time);
@@ -1234,7 +1254,7 @@ public final class KeyboardService extends InputMethodService
             float needed = keyboard.pauseNeeded();
             wordEnds = needed < 0 ? Double.MAX_VALUE : now + needed;
         }
-        if (shiftWaiting) shift();
+        if (nextShift != null) shift(nextShift);
         typeWaiting();
     }
 
@@ -1294,6 +1314,7 @@ public final class KeyboardService extends InputMethodService
 
     // Pecking. The word is composed like any other, but the engine does not hear of it before it is done.
 
+    /** What is pecked stays as it is, without any spaces but the one that a word of slide mode still gets. */
     private void switchPecking() {
         if (plain) {  // say why not, until the next key
             bar.clear();
@@ -1301,16 +1322,18 @@ public final class KeyboardService extends InputMethodService
             bar.add(getString(R.string.peck_password), false, this::show, null);
             return;
         }
-        capitalNext = false;
+        boolean capital = capitalNext;
+        finishWord();
+        if (capital) shift(Shift.NEXT);
         if (address) {  // only here
-            finishWord();
             setPecking(peckAddress = !pecking);
             if (!pecking) goOn();
             show();
             return;
         }
+        boolean apart = pecking || keyboard.needsSpace(before, "a");
         Settings.set(this, Settings.PECK, !pecking);  // and then onSharedPreferenceChanged()
-        goOn();
+        if (apart) goOn();
     }
 
     private void setPecking(boolean on) {
@@ -1337,6 +1360,7 @@ public final class KeyboardService extends InputMethodService
         quote = NONE;
         if (address) peckAddress = false;
         else Settings.set(this, Settings.PECK, false);
+        if (typed.length == 0 && touchedBefore.isEmpty() && !address) goOn();
         show();
     }
 
@@ -1344,7 +1368,7 @@ public final class KeyboardService extends InputMethodService
         String word = typed.length > 0 ? typed[0].text : "";
         boolean capital = capitalNext || keyboard.shift() == Shift.LOCK || word.isEmpty() && keyboard.shift() == Shift.NEXT;
         capitalNext = false;
-        showPecked(word + (letter == '\'' && curlyQuotes() ? '\u2019' : capital ? Character.toUpperCase(letter) : letter));
+        showPecked(word + (capital ? Character.toUpperCase(letter) : letter));
     }
 
     private void showPecked(String word) {
@@ -1359,10 +1383,12 @@ public final class KeyboardService extends InputMethodService
     }
 
     /** For the next word: the one before stays as it is. */
-    private void shift() {
-        shiftWaiting = false;
+    private void shift(Shift to) {
+        nextShift = null;
+        capitalNext = false;
         if (!pecking) finishWord();
-        keyboard.setShift(next(keyboard.shift()));
+        keyboard.setShift(to);
+        shiftTapped = true;
         show();
     }
 
@@ -1372,7 +1398,7 @@ public final class KeyboardService extends InputMethodService
             return;
         }
         finishWord();
-        if (address) {
+        if (address || pecking) {
             typeExactly(" ");
             return;
         }
@@ -1391,7 +1417,7 @@ public final class KeyboardService extends InputMethodService
         before += "\n";
         getCurrentInputConnection().commitText("\n", 1);
         keyboard.resetSpacing();
-        keyboard.setTextBefore(before, now);
+        tellBefore();
         lastWord = "";
         show();
     }
@@ -1406,8 +1432,9 @@ public final class KeyboardService extends InputMethodService
         speed.type(1, now);
         speed.finish(1);
         showSpeed();
-        if (address) {
-            typeExactly(text);
+        if (address || pecking) {
+            boolean digit = Character.isDigit(text.charAt(0));  // the only one that slide mode always puts apart from a word
+            typeExactly(digit && keyboard.needsSpace(before, "a") ? " " + text : text);
             return;
         }
         apply(keyboard.insertCharacter(before, text));
@@ -1419,10 +1446,17 @@ public final class KeyboardService extends InputMethodService
         }
     }
 
-    /** In an address, where a space or another kind of quote would be wrong. */
+    /** Pecked, or in an address: a space or another kind of quote would be wrong. */
     private void typeExactly(String text) {
+        Shift shift = keyboard.shift();
+        boolean tapped = shiftTapped;
         apply(new SwipeKeyboard.Edit(0, text));
         keyboard.resetSpacing();
+        tellBefore();
+        // A sentence only starts behind the space: what comes after a period may be ".com". If nothing changes, the engine is not told,
+        // because it learns capitals that were asked for.
+        if (keyboard.shift() != shift && (shift != Shift.NONE || !text.equals(" "))) keyboard.setShift(shift);
+        shiftTapped = tapped && keyboard.shift() == shift;
         lastWord = "";
         show();
     }
@@ -1439,14 +1473,15 @@ public final class KeyboardService extends InputMethodService
         asked = "";
         switch (key) {
             case SHIFT:
-                if (pecking && typed.length > 0 && keyboard.shift() != Shift.LOCK) {
-                    capitalNext = !capitalNext;
-                    keys.setShift(capitalNext ? Shift.NEXT : Shift.NONE);
-                } else if (keyboard.isTouching() && !pecking && !plain) {
-                    shiftWaiting = !shiftWaiting;
+                Shift to = shiftTaps.tap(shownShift(), now);
+                if (keyboard.isTouching() && !pecking && !plain) {
+                    nextShift = to;
+                    showShift();
+                } else if (pecking && typed.length > 0 && to != Shift.LOCK && keyboard.shift() != Shift.LOCK) {
+                    capitalNext = to == Shift.NEXT;  // for the engine, shift is about the first letter
                     showShift();
                 } else {
-                    shift();
+                    shift(to);
                 }
                 break;
             case SYMBOLS:
@@ -1570,7 +1605,7 @@ public final class KeyboardService extends InputMethodService
         remove(end - start);
         if (last && recording()) misreadings.delete(lastWord, now);
         if (last) keyboard.deleteLast(now);
-        else keyboard.setTextBefore(before, now);
+        else tellBefore();
         lastWord = "";
         show();
     }
@@ -1582,7 +1617,7 @@ public final class KeyboardService extends InputMethodService
         if (field == null) return;
         before = tail(before + d.text, CONTEXT);
         field.commitText(d.text, 1);
-        keyboard.setTextBefore(before, now);
+        tellBefore();
         show();
     }
 
