@@ -77,7 +77,8 @@ how much each is active.
 - [x] Share themes as files or text
 - [ ] Fonts, also from a file
 - [ ] From Nintype's theme menu: patterns on the keys, colors that follow each row or letter, shadows at the sides
-- [x] Resize and move by dragging, split and one-handed layouts, upright and in landscape
+- [x] Resize and move by dragging, split and one-handed layouts, upright and in landscape. For one hand, the rows are an arc like that of
+      Nintype 1; a split keyboard has a B for each thumb
 - [ ] From Nintype: halves of different sizes (30/70), a split space bar, layouts that change by themselves for some apps
 - [ ] Own keys and shortcuts, flicks for symbols, text shortcuts
 - [ ] Sound sets

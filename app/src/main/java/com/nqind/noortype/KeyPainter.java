@@ -8,7 +8,9 @@ import android.graphics.ComposeShader;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -24,6 +26,8 @@ import java.util.Locale;
  * screen on every frame, bent if fingers are near.
  */
 final class KeyPainter {
+    private static final int BAND = 24;  // points of the edge of a row
+
     private final Context context;
     private final Settings settings;
     private final Colors colors;
@@ -44,7 +48,10 @@ final class KeyPainter {
     private Shift shift = Shift.NONE;
     private boolean pecking;
 
+    private Arc arc;  // or null
     private KeyMesh mesh;
+    private Paint masks;  // to draw single keys that are bent, in any color
+    private Shader masksShader, masksColors;  // as for the light below
     private Bitmap shapes;
     private final Bitmap[] labels = new Bitmap[Shift.values().length];
     private Paint shapesPaint;
@@ -67,18 +74,19 @@ final class KeyPainter {
         line.setStyle(Paint.Style.STROKE);
     }
 
-    /** @param key the width of a letter @param row the height of one */
-    void set(List<KeyBox> keys, int width, int height, float key, float row, int enterIcon) {
+    /** @param key the width of a letter @param row the height of one @param arc or null */
+    void set(List<KeyBox> keys, int width, int height, float key, float row, Arc arc, int enterIcon) {
+        this.arc = arc;
         this.keys = keys;
         this.width = width;
         this.height = height;
         this.row = row;
         this.enterIcon = enterIcon;
         size = Math.min(row, key * 1.3f);
-        mesh = KeyMesh.POSSIBLE ? new KeyMesh(keys, unit) : null;
+        mesh = KeyMesh.POSSIBLE ? new KeyMesh(keys, unit, arc) : null;
         shapes = null;
         Arrays.fill(labels, null);
-        light = null;
+        light = masks = null;
     }
 
     void setShift(Shift shift) {
@@ -125,7 +133,10 @@ final class KeyPainter {
         drawPictures();
         if (colors.stripe >>> 24 > 0) {
             fill.setColor(colors.stripe);
-            for (float y = row; y < height - 1; y += 2 * row) canvas.drawRect(0, y, width, y + row, fill);
+            for (float y = row; y < height - 1; y += 2 * row) {
+                if (arc == null) canvas.drawRect(0, y, width, y + row, fill);
+                else if (y + row < height - 1) drawBand(canvas, y);
+            }
         }
         boolean bent = isBent(canvas, pulls);
         if (bent) mesh.bend(pulls, settings.jiggle, settings.sink);
@@ -140,7 +151,19 @@ final class KeyPainter {
     }
 
     private boolean isBent(Canvas canvas, Pulls pulls) {
-        return mesh != null && canvas.isHardwareAccelerated() && (settings.jiggle != 0 || settings.sink != 0) && pulls.active();
+        return mesh != null && canvas.isHardwareAccelerated() && (arc != null || (settings.jiggle != 0 || settings.sink != 0) && pulls.active());
+    }
+
+    /** What is behind a row that is bent */
+    private void drawBand(Canvas canvas, float top) {
+        Path band = new Path();
+        for (int i = 0; i < 2 * BAND; ++i) {
+            boolean back = i >= BAND;
+            arc.bend((back ? 2 * BAND - 1 - i : i) * width / (BAND - 1f), back ? top + row : top);
+            if (i == 0) band.moveTo(arc.x, arc.y);
+            else band.lineTo(arc.x, arc.y);
+        }
+        canvas.drawPath(band, fill);
     }
 
     /** The keys around a finger shine at their edges, in a ring that flares up and gets wider when it goes. */
@@ -156,7 +179,13 @@ final class KeyPainter {
             if (activity == 0) continue;
             float radius = ((rainbow == null ? 90 : 120) + 60 * (1 - activity)) * unit;
             place.setScale(radius, radius);
-            place.postTranslate(pulls.x(i) * unit, pulls.y(i) * unit);
+            float x = pulls.x(i) * unit, y = pulls.y(i) * unit;
+            if (arc != null) {  // it is a part of the picture
+                arc.straighten(x, y);
+                x = arc.x;
+                y = arc.y;
+            }
+            place.postTranslate(x, y);
             spot.setLocalMatrix(place);
             float strength = rainbow == null ? activity * (2 - 1.5f * activity) * settings.light : Math.min(activity * 1.7f * settings.light, 1);
             light.setAlpha(Math.round(255 * strength));
@@ -205,7 +234,8 @@ final class KeyPainter {
 
     // Single keys
 
-    private final RectF shape = new RectF();
+    private final Matrix lean = new Matrix();
+    private final RectF shape = new RectF(), stretched = new RectF();
 
     private void shape(RectF bounds, float smaller) {
         shape.set(bounds);
@@ -240,11 +270,38 @@ final class KeyPainter {
         canvas.drawRoundRect(shape, corner, corner, line);
     }
 
-    /** The key is pressed or on. */
-    void drawPressed(Canvas canvas, RectF bounds, int color) {
+    /** The key is pressed or on. @param stretch by how much of its height it goes beyond its upper and lower edge */
+    void drawPressed(Canvas canvas, KeyBox key, float stretch, int color) {
+        if (arc != null && mesh != null && canvas.isHardwareAccelerated()) {
+            mesh.draw(canvas, keys.indexOf(key), 1, mask(color));
+            return;
+        }
+        stretched.set(key.bounds);
+        stretched.inset(0, -stretch * stretched.height());
         if (rainbow != null) fill.setShader(rainbow.shader);
-        drawShape(canvas, bounds, color);
+        drawShape(canvas, stretched, color);
         fill.setShader(null);
+    }
+
+    private Paint mask(int color) {
+        if (masks == null) {
+            Bitmap all = picture();
+            Canvas canvas = new Canvas(all);
+            for (KeyBox k : keys) drawShape(canvas, k.bounds, Color.WHITE);
+            masks = KeyMesh.paint(all);
+            masksShader = masks.getShader();
+            masksColors = null;
+        }
+        if (rainbow == null) {
+            masks.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            return masks;
+        }
+        if (masksColors != rainbow.shader) {
+            masksColors = rainbow.shader;
+            masks.setShader(new ComposeShader(masksShader, masksColors, PorterDuff.Mode.SRC_IN));
+        }
+        masks.setAlpha(color >>> 24);
+        return masks;
     }
 
     private void drawSpace(Canvas canvas, RectF bounds) {
@@ -263,17 +320,43 @@ final class KeyPainter {
             image.setTint(k.kind == KeyBox.Kind.PECK && pecking ? colors.accent : colors.letters);
             int half = Math.round(size * 0.2f), x = Math.round(b.centerX()), y = Math.round(b.centerY());
             image.setBounds(x - half, y - half, x + half, y + half);
+            canvas.save();
+            upright(canvas, k, b.centerX(), b.centerY());
             image.draw(canvas);
+            canvas.restore();
             return;
         }
         String text = k.isLetter() && shift != Shift.NONE ? k.text.toUpperCase() : k.text;
         label.setTextSize(size * (text.length() > 1 ? 0.3f : settings.roundLetters ? 0.52f : 0.42f));
         float wide = label.measureText(text), room = b.width() - 4 * gap;
         if (wide > room) label.setTextSize(label.getTextSize() * room / wide);
-        drawText(canvas, text, b.centerX(), b.centerY() + (k.hint.isEmpty() ? 0 : size * 0.03f), colors.letters);
+        drawUpright(canvas, k, text, b.centerY() + (k.hint.isEmpty() ? 0 : size * 0.03f), colors.letters);
         if (k.hint.isEmpty()) return;
         label.setTextSize(size * 0.2f);
-        drawText(canvas, k.hint, b.centerX(), b.top + size * 0.2f, colors.hint);
+        drawUpright(canvas, k, k.hint, b.top + size * 0.2f, colors.hint);
+    }
+
+    private void drawUpright(Canvas canvas, KeyBox k, String text, float y, int color) {
+        canvas.save();
+        upright(canvas, k, k.bounds.centerX(), y);
+        drawText(canvas, text, k.bounds.centerX(), y, color);
+        canvas.restore();
+    }
+
+    /** The key will lean, but not what is on it: it is drawn so that it leans the other way around this point. */
+    private void upright(Canvas canvas, KeyBox k, float x, float y) {
+        if (arc == null || k.place != null) return;
+        arc.bend(x, y);
+        float toX = arc.x, toY = arc.y;
+        arc.bend(x + 1, y);
+        float a = arc.x - toX, b = arc.y - toY;
+        arc.bend(x, y + 1);
+        lean.setValues(new float[] {a, arc.x - toX, 0, b, arc.y - toY, 0, 0, 0, 1});
+        if (!lean.invert(lean)) return;
+        lean.preScale(a, a);  // lower rows are narrower
+        lean.preTranslate(-x, -y);
+        lean.postTranslate(x, y);
+        canvas.concat(lean);
     }
 
     /** In the space bar, or a part of it: words per minute, and below that how long it has been. */

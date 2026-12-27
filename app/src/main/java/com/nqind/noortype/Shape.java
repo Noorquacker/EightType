@@ -93,6 +93,11 @@ final class Shape {
         return Math.min(screen.widthPixels * height / 1000f, screen.heightPixels * HIGHEST / rows);
     }
 
+    /** Where the only one is: -1 at the left, 1 at the right, 0 if there are two */
+    int thumb() {
+        return kind != Kind.ONE_HAND ? 0 : left ? -1 : 1;
+    }
+
     /** What the gap takes of the width, from 0 to 1 */
     float gapPart() {
         return kind == Kind.SPLIT ? gap / 100f : 0;

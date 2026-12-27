@@ -40,7 +40,7 @@ final class ThemePreview extends FrameLayout implements KeyboardView.Listener {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        keys.setSize(Math.min(settings.rowHeight(MeasureSpec.getSize(widthSpec)), settings.rowHeight(getResources().getDisplayMetrics())), 0);
+        keys.setSize(Math.min(settings.rowHeight(MeasureSpec.getSize(widthSpec)), settings.rowHeight(getResources().getDisplayMetrics())), 0, 0);
         super.onMeasure(widthSpec, heightSpec);
     }
 

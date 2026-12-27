@@ -78,6 +78,8 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         float x, y, untilTick;
         boolean dragged, done;  // the latter: whatever else it does means nothing
         boolean chooses;  // in a menu
+        boolean fixed;  // from now on its way is as straight as on the screen, by this much elsewhere
+        float offsetX, offsetY;
 
         Finger(KeyBox key, float x, float y) {
             this.key = key;
@@ -99,6 +101,9 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private float rowHeight;
     private float gapPart;  // of the width, in the middle of a split keyboard
     private float key;  // the width of a letter
+    private int thumb;  // see Shape
+    private Arc arc;  // or null
+    private float choicesX, choicesY;  // how far they are from where the engine has them
     private Shift shift = Shift.NONE;
     private boolean pecking;
     private double lastFrame;
@@ -126,12 +131,13 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         this.listener = listener;
     }
 
-    /** @param gapPart what a gap in the middle takes of the width, from 0 to 1 */
-    void setSize(float rowHeight, float gapPart) {
-        if (this.rowHeight == rowHeight && this.gapPart == gapPart) return;
-        boolean moved = this.gapPart != gapPart;
+    /** @param gapPart what a gap in the middle takes of the width, from 0 to 1 @param thumb for an arc around it: -1 at the left, 1 at the right, or 0 */
+    void setSize(float rowHeight, float gapPart, int thumb) {
+        if (this.rowHeight == rowHeight && this.gapPart == gapPart && this.thumb == thumb) return;
+        boolean moved = this.gapPart != gapPart || this.thumb != thumb;
         this.rowHeight = rowHeight;
         this.gapPart = gapPart;
+        this.thumb = thumb;
         requestLayout();
         if (moved) arrange();
     }
@@ -182,11 +188,33 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         return fingers.get(pointer).key.text.charAt(0);
     }
 
-    /** What a long press offers, null to end it. The bounds are left, top, right and bottom of each. */
-    void showChoices(String[] choices, float[] bounds) {
+    /** What a long press offers. The bounds are left, top, right and bottom of each. */
+    void showChoices(int pointer, String[] choices, float[] bounds) {
         this.choices = choices;
         choiceBounds = bounds;
-        if (choices != null) feedback.hold(this);
+        choicesX = choicesY = 0;
+        Finger finger = fingers.get(pointer);
+        if (arc != null && finger != null) {
+            // They are not bent, so the finger must not be either.
+            straighten(finger, finger.x, finger.y);
+            finger.fixed = true;
+            finger.offsetX = straightX - finger.x;
+            finger.offsetY = straightY - finger.y;
+            float least = Float.MAX_VALUE, most = 0;
+            for (int i = 0; i < bounds.length; i += 4) {
+                least = Math.min(least, bounds[i]);
+                most = Math.max(most, bounds[i + 2]);
+            }
+            KeyBox b = finger.key;
+            choicesX = Math.max(Math.min(b.x - b.bounds.centerX(), getWidth() - most), -least);
+            choicesY = b.y - b.bounds.centerY();
+        }
+        feedback.hold(this);
+        invalidate();
+    }
+
+    void hideChoices() {
+        choices = null;
         invalidate();
     }
 
@@ -249,6 +277,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         // Everything is placed without the gap first. The number pad has no halves.
         float gap = page == Page.NUMBERS ? 0 : getWidth() * gapPart, wide = getWidth() - gap, row = getHeight() / (digits ? 5f : 4f), top = digits ? row : 0;
         key = wide / 10;
+        arc = thumb == 0 || page == Page.NUMBERS ? null : new Arc(thumb < 0, wide, top, row);
         if (digits) addRow(DIGITS, 0, 0, key, row);
         if (page == Page.NUMBERS) {
             arrangeNumbers(key, top, row);
@@ -262,6 +291,10 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
                     add(Kind.PECK, "", side, bottom, key, row);
                     add(Kind.SPACE, "", side + key, bottom, (settings.period ? 5 : 6) * key, row);
                     if (settings.period) add(Kind.TEXT, ".", side + 6 * key, bottom, key, row);
+                } else if (arc != null) {
+                    add(Kind.EMOJI, "", side, bottom, key, row);
+                    add(Kind.SPACE, "", side + key, bottom, 5 * key, row);
+                    add(Kind.TEXT, ".", side + 6 * key, bottom, key, row);
                 } else {
                     add(Kind.EMOJI, "", side, bottom, key, row);
                     add(Kind.TEXT, ",", side + key, bottom, key, row);
@@ -284,6 +317,8 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         if (gap > 0) for (KeyBox b : keys) moveApart(b, top + 2 * row, gap);
         // It is in the middle, so either thumb may want it.
         if (page == Page.LETTERS && gap > 1.1f * key) keys.add(new KeyBox(Kind.TEXT, "b", true, new RectF(5.5f * key + gap, top + 2 * row, 6.5f * key + gap, top + 3 * row)));
+        if (arc != null) for (KeyBox b : keys) if (b.bounds.top > bottomOfLetters(top, row)) b.place = place(b, row);
+        for (KeyBox b : keys) b.setMiddle(arc);
         float unit = Math.min(key / 54, row / 92);  // the latter for wide screens, where rows are low
         if (painter == null || painter.unit != unit) {
             rainbow = colors.rainbow ? new Rainbow(unit) : null;
@@ -293,7 +328,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             traces = new FingerPainter(settings, colors, painter, rainbow);
             curve = new WordCurve(settings, colors, painter.unit, rainbow);
         }
-        painter.set(keys, getWidth(), getHeight(), key, row, enterIcon);
+        painter.set(keys, getWidth(), getHeight(), key, row, arc, enterIcon);
         curve.set(keys);
         invalidate();
 
@@ -310,6 +345,25 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
             bounds[4 * i + 3] = b.bounds.bottom;
         }
         listener.onLayout(letters, bounds, getWidth(), key);
+    }
+
+    private static float bottomOfLetters(float top, float row) {
+        return top + 2.5f * row;
+    }
+
+    /** The lowest row is not bent: near the thumb it stays, and what is far away is in the corner, one above the other. */
+    private RectF place(KeyBox b, float row) {
+        float bottom = getHeight(), wide = 10 * key, near = 2.5f * key, narrow = Arc.SHORTER * wide;
+        boolean atLeft = b.bounds.centerX() < near;
+        if (b.kind == Kind.SPACE) {
+            // As far as there is some height
+            float far = narrow + (1 - Arc.SHORTER) * narrow, from = thumb > 0 ? far : b.bounds.left, to = thumb > 0 ? b.bounds.right : wide - far;
+            return new RectF(from, bottom - 0.6f * row, to, bottom);
+        }
+        if (atLeft == thumb < 0) return new RectF(b.bounds);
+        boolean corner = b.bounds.width() > 1.2f * key;
+        float width = b.bounds.width(), left = atLeft ? 0 : wide - width;
+        return new RectF(left, bottom - (corner ? 1 : 1.9f) * row, left + width, bottom - (corner ? 0 : row));
     }
 
     /** The right half goes to the right, and the space bar gets longer. @param lowest where the last row of letters begins */
@@ -367,15 +421,28 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     }
 
     private RectF speedBounds(KeyBox space) {
-        RectF all = space.bounds;
+        RectF all = space.place != null ? space.place : space.bounds;
         return settings.compact ? new RectF(all.left, all.top, all.left + 1.3f * key, all.bottom) : all;
     }
 
+    /** On the screen */
     private KeyBox find(float x, float y) {
         KeyBox best = null;
+        boolean below = false;
+        if (arc != null) {
+            for (KeyBox b : keys) if (b.place != null && b.kind != Kind.SPACE && b.place.contains(x, y)) return b;
+            arc.straighten(x, y);
+            below = arc.y > getHeight() - rowHeight;
+            if (!below) {
+                x = arc.x;
+                y = arc.y;
+            }
+        }
         float least = Float.MAX_VALUE;
         for (KeyBox b : keys) {
-            float dx = Math.max(Math.max(b.bounds.left - x, x - b.bounds.right), 0), dy = Math.max(Math.max(b.bounds.top - y, y - b.bounds.bottom), 0);
+            if (arc != null && below != (b.place != null)) continue;
+            RectF at = below ? b.place : b.bounds;
+            float dx = Math.max(Math.max(at.left - x, x - at.right), 0), dy = Math.max(Math.max(at.top - y, y - at.bottom), 0);
             float distance = dx * dx + dy * dy;
             if (distance < least) {
                 least = distance;
@@ -466,6 +533,23 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         return key.kind == Kind.TEXT && !key.isLetter() || key.kind == Kind.SPACE || key.kind == Kind.ENTER;
     }
 
+    private float straightX, straightY;  // the results of the next one
+
+    /** Where the engine thinks that this finger is. Only letters are bent on the way, for others it is enough that they are elsewhere. */
+    private void straighten(Finger finger, float x, float y) {
+        straightX = x;
+        straightY = y;
+        if (arc == null) return;
+        if (finger.fixed || !finger.key.isLetter()) {
+            straightX += finger.fixed ? finger.offsetX : finger.key.bounds.centerX() - finger.key.x;
+            straightY += finger.fixed ? finger.offsetY : finger.key.bounds.centerY() - finger.key.y;
+            return;
+        }
+        arc.straighten(x, y);
+        straightX = arc.x;
+        straightY = arc.y;
+    }
+
     private void send(Finger finger, Action action, int pointer, float x, float y, double time) {
         if (finger == quickFinger) {
             chooseQuick(action, x, y, time);
@@ -474,14 +558,15 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         KeyBox b = finger.key;
         leaveTraces(finger, action, pointer, x, y, time);
         if (finger.done) return;
+        straighten(finger, x, y);
         if (finger.chooses) {
-            listener.onChoice(action, pointer, x, y, time);
+            listener.onChoice(action, pointer, straightX, straightY, time);
         } else if (b.isLetter()) {
-            listener.onLetters(action, pointer, x, y, time);
+            listener.onLetters(action, pointer, straightX, straightY, time);
         } else if (b.kind == Kind.TEXT) {
-            listener.onSymbol(action, pointer, b.text, x, y, time);
+            listener.onSymbol(action, pointer, b.text, straightX, straightY, time);
         } else if (b.kind == Kind.BACKSPACE) {
-            listener.onBackspace(action, pointer, x, y, key);
+            listener.onBackspace(action, pointer, straightX, straightY, key);
         } else if (b.kind == Kind.SPACE && dragSpace(finger, action, x, y) || b.kind == Kind.SYMBOLS && flickSymbols(finger, action, pointer, x, y, time)) {
             return;
         } else if (b.kind == Kind.ENTER && action == Action.DOWN) {
@@ -489,7 +574,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         } else if (action == Action.MOVE && settings.flicks) {
             float down = y - finger.startY;
             String mark = mark(b, x - finger.startX, down);
-            finger.chooses = !mark.isEmpty() && listener.onFlickedKey(pointer, b.bounds.centerX(), b.bounds.centerY(), down > 0, mark, x, y, time);
+            finger.chooses = !mark.isEmpty() && listener.onFlickedKey(pointer, b.bounds.centerX(), b.bounds.centerY(), down > 0, mark, straightX, straightY, time);
         } else if (action == Action.UP) {
             float right = x - finger.startX, down = y - finger.startY;
             if (b.kind == Kind.SYMBOLS && right > b.bounds.height() / 2) {
@@ -537,7 +622,8 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
      * @param fromTop whether the first ones are in the top row, or near the finger
      */
     void showEmoji(int pointer, float x, List<String> all, String none, boolean fromTop, double time) {
-        openQuick(fingers.get(pointer), pointer, x, all, none, true, fromTop, time);
+        Finger finger = fingers.get(pointer);
+        openQuick(finger, pointer, finger == null ? x : finger.startX, all, none, true, fromTop, time);
     }
 
     void hideEmoji() {
@@ -661,17 +747,21 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         for (KeyBox b : keys) {
             boolean on = b.kind == Kind.SHIFT && shift != Shift.NONE;
             for (int i = 0; i < fingers.size(); ++i) on |= fingers.valueAt(i).key == b && !b.isLetter();
-            if (on) painter.drawPressed(canvas, b.bounds, colors.pressed);
+            if (on) painter.drawPressed(canvas, b, 0, colors.pressed);
             double left = 1 - (lastFrame - flashed) / FLASH;
-            if (b.kind == Kind.SPACE && left > 0) painter.drawPressed(canvas, b.bounds, (int) ((colors.pressed >>> 24) * Math.min(left, 1)) << 24 | colors.pressed & 0xffffff);
+            if (b.kind == Kind.SPACE && left > 0) painter.drawPressed(canvas, b, 0, (int) ((colors.pressed >>> 24) * Math.min(left, 1)) << 24 | colors.pressed & 0xffffff);
         }
         traces.drawKeys(canvas, lastFrame);
         curve.draw(canvas, lastFrame);
         painter.drawLabels(canvas, pulls);
         for (KeyBox b : keys) if (b.kind == Kind.SPACE && settings.speed && speed.value > SLOWEST) painter.drawSpeed(canvas, speedBounds(b), speed.value, seconds);
         if (quick != null) quick.draw(canvas, lastFrame);
-        if (choices == null) traces.draw(canvas, lastFrame);
-        else for (int i = 0; i < choices.length; ++i) {
+        if (choices == null) {
+            traces.draw(canvas, lastFrame);
+            return;
+        }
+        canvas.translate(choicesX, choicesY);
+        for (int i = 0; i < choices.length; ++i) {
             painter.drawChoice(canvas, new RectF(choiceBounds[4 * i], choiceBounds[4 * i + 1], choiceBounds[4 * i + 2], choiceBounds[4 * i + 3]), choices[i].charAt(0), i == chosen);
         }
     }

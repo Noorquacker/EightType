@@ -64,6 +64,7 @@ public final class KeyboardService extends InputMethodService
     private Shape shape;
     private float rowHeight;
     private Resizer resizer;  // in front of it all, or null
+    private boolean compact;  // where the words are now; while the resizer is there, the settings may want something else already
     private int heightBefore;  // of the column, for the app: it only moves when the keyboard has its new size
     private TopBar bar;
     private FlowBar flow;  // in the bar or in the space bar; null for the other kinds of bars
@@ -160,7 +161,9 @@ public final class KeyboardService extends InputMethodService
         }
         if (Shape.isPart(name)) {
             settings = new Settings(this);
-            if (keys != null) applyShape(settings.shape(getResources().getDisplayMetrics()));
+            if (keys == null) return;
+            applyShape(settings.shape(getResources().getDisplayMetrics()));
+            if (resizer == null) moveWords();
             return;
         }
         finishWord();
@@ -178,6 +181,7 @@ public final class KeyboardService extends InputMethodService
 
     @Override
     public void onConfigurationChanged(Configuration configuration) {
+        settings = new Settings(this);  // not everything is the same in landscape
         colors = new Colors(Themes.current(this, settings), settings);
         super.onConfigurationChanged(configuration);
     }
@@ -196,8 +200,9 @@ public final class KeyboardService extends InputMethodService
         area = new FrameLayout(this);
         area.setClipChildren(false);
         area.addView(keys);
-        flow = settings.compact ? new FlowBar(this, settings, colors, this) : bar.flow;
-        if (settings.compact) {
+        compact = settings.compact;
+        flow = compact ? new FlowBar(this, settings, colors, this) : bar.flow;
+        if (compact) {
             bar.setVisibility(View.GONE);
             area.addView(flow, new FrameLayout.LayoutParams(0, 0));
         }
@@ -254,7 +259,7 @@ public final class KeyboardService extends InputMethodService
         }
         bar.getLayoutParams().height = bar.height(screen, rowHeight);
         below.getLayoutParams().height = Math.round(to.raise * screen.density);
-        keys.setSize(rowHeight, to.gapPart());
+        keys.setSize(rowHeight, to.gapPart(), settings.arc ? to.thumb() : 0);
         leaveRoom(search == null ? 0 : search.height);
         for (View v : new View[] {body, beside, bar, below}) v.requestLayout();
     }
@@ -267,6 +272,14 @@ public final class KeyboardService extends InputMethodService
     private void toggleShape(Shape.Kind kind) {
         closePanel();
         setShape(shape.with(shape.kind == kind ? Shape.Kind.FULL : kind));
+    }
+
+    /** Between the space bar and the top bar, if the layout wants them elsewhere now. */
+    private void moveWords() {
+        if (settings.compact == compact) return;
+        finishWord();
+        setInputView(onCreateInputView());
+        if (isInputViewShown()) start(getCurrentInputEditorInfo());
     }
 
     private void openResizer() {
@@ -296,6 +309,7 @@ public final class KeyboardService extends InputMethodService
     @Override
     public void onResized() {
         closeResizer();
+        moveWords();
     }
 
     /** Two rows for choices. @param used what is there already, or a wide screen would be too low */
@@ -867,7 +881,7 @@ public final class KeyboardService extends InputMethodService
         ask("");
         view.setClipToOutline(true);  // around it nothing is clipped, for the choices of a long press
         // Without the bar there has to be another way back.
-        if (settings.compact && (view instanceof ClipPanel || view instanceof EditPanel)) view = withDone(view);
+        if (compact && (view instanceof ClipPanel || view instanceof EditPanel)) view = withDone(view);
         panel = view;
         area.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, keys.getHeight()));
         if (view instanceof EmojiPanel && settings.blind) {
@@ -947,14 +961,14 @@ public final class KeyboardService extends InputMethodService
             switchPrivate();
         });
         tiles.add(R.drawable.speed, R.string.speed_button, settings.speed, () -> Settings.set(this, Settings.SPEED, !settings.speed));
-        tiles.add(R.drawable.compact, R.string.compact_button, settings.compact, () -> Settings.set(this, Settings.COMPACT, !settings.compact));
+        tiles.add(R.drawable.compact, R.string.compact_button, settings.compactWanted, () -> Settings.set(this, Settings.COMPACT, !settings.compactWanted));
         tiles.add(R.drawable.one_hand, R.string.one_hand, shape.kind == Shape.Kind.ONE_HAND, () -> toggleShape(Shape.Kind.ONE_HAND));
         tiles.add(R.drawable.split, R.string.split, shape.kind == Shape.Kind.SPLIT, () -> toggleShape(Shape.Kind.SPLIT));
         tiles.add(R.drawable.resize, R.string.resize, false, this::openResizer);
         tiles.add(R.drawable.words, R.string.my_words, false, () -> open(WordsActivity.class));
         tiles.add(R.drawable.settings, R.string.settings, false, () -> open(SettingsActivity.class));
         tiles.add(R.drawable.keyboard, R.string.other_keyboard, false, () -> getSystemService(InputMethodManager.class).showInputMethodPicker());
-        if (settings.compact) tiles.add(R.drawable.back, R.string.back, false, this::closePanel);
+        if (compact) tiles.add(R.drawable.back, R.string.back, false, this::closePanel);
         return tiles;
     }
 
@@ -1145,13 +1159,13 @@ public final class KeyboardService extends InputMethodService
         this.keyWidth = keyWidth;
         keyboard.setLayout(letters, bounds, width);
         if (misreadings != null) misreadings.setLayout(letters, bounds, width);
-        if (settings.compact) keys.post(this::placeFlow);  // this may be in the middle of a layout
+        if (compact) keys.post(this::placeFlow);  // this may be in the middle of a layout
     }
 
     /** Over the space bar */
     private void placeFlow() {
-        RectF at = keys.getVisibility() == View.VISIBLE && settings.compact ? keys.wordBounds() : null;
-        if (!settings.compact) return;
+        RectF at = keys.getVisibility() == View.VISIBLE && compact ? keys.wordBounds() : null;
+        if (!compact) return;
         flow.setVisibility(at == null ? View.INVISIBLE : View.VISIBLE);
         if (at == null) return;
         FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(Math.round(at.width()), Math.round(at.height()));
@@ -1423,7 +1437,7 @@ public final class KeyboardService extends InputMethodService
     private void startChoices() {
         String own = symbol != null ? symbol : String.valueOf(keys.letterOf(lastPointer));
         int column = TOP_ROW.indexOf(own);
-        String above = own.equals(".") ? settings.compact ? PUNCTUATION.replace("!", "!,") : PUNCTUATION : column >= 0 && !settings.numberRow ? SwipeKeyboard.topRowSymbols(column) : "";
+        String above = own.equals(".") ? compact || settings.arc && shape.thumb() != 0 ? PUNCTUATION.replace("!", "!,") : PUNCTUATION : column >= 0 && !settings.numberRow ? SwipeKeyboard.topRowSymbols(column) : "";
         String[] all = keyboard.startChoices(lastPointer, own.charAt(0), above);
         if (all.length > 1) showChoices(lastPointer, all, own);  // otherwise there is only the key itself
     }
@@ -1434,14 +1448,14 @@ public final class KeyboardService extends InputMethodService
         choosing = pointer;
         chosen = Arrays.asList(choices).indexOf(first);
         keys.choose(chosen);
-        keys.showChoices(choices, keyboard.choiceBounds());
+        keys.showChoices(pointer, choices, keyboard.choiceBounds());
     }
 
     private void endChoices() {
         if (choosing != NONE) keyboard.cancel(choosing);
         choosing = NONE;
         flicking = false;
-        keys.showChoices(null, null);
+        keys.hideChoices();
     }
 
     private void choose(int pointer, boolean meant) {

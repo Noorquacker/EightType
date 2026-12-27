@@ -43,6 +43,7 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
 | `app/.../Theme.java`, `Themes.java`, `Colors.java` | A theme as data and as text; the ready-made ones and those of the user; what is drawn with, after the settings had their say |
 | `app/.../ThemesActivity.java`, `ThemeActivity.java`, `ThemePreview.java`, `ColorPicker.java` | Choosing and changing themes, with the real `KeyboardView` as the picture |
 | `app/.../Shape.java`, `Resizer.java` | Size and layout: full, one hand, split, for upright and wide screens; the handles to drag it. `KeyboardService.applyShape()` |
+| `app/.../Arc.java` | The bent rows for one hand. See below |
 | `app/.../ShiftTaps.java` | What taps on shift do |
 | `app/.../Rainbow.java`, `Shimmer.java` | Moving colors of the rainbow theme; its curve, that glows and bursts into streaks |
 | `app/.../Speed.java` | Words per minute for the space bar |
@@ -74,6 +75,9 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
 - **The pause decides a lot.** Default 250 ms; the owner uses 90. Test with both. With 250, taps 180 ms apart are one word.
 - Flicks and long presses share one menu (`accents.rs`). What a flick from a letter offers is a text, the default first:
   `KeyboardService.flickOf()`. Only the top row has flicks up, because from the others that is a swipe ("lo").
+- With an `Arc`, everything goes on with straight rows: the pictures of the keys, `KeyBox.bounds`, the engine. `KeyMesh` bends what is drawn, and
+  `KeyboardView` straightens touches before anyone else gets them. Simulated swipes come out as well as without it (one finger 89.5 % and
+  89.6 %, two 92.0 % and 91.8 %). Keys with a `KeyBox.place` are not bent. What is drawn at a finger or a key is on the screen: `KeyBox.x`, `y`.
 - On a split keyboard the engine gets to know where the keys really are. Hiding the gap from it was tried: words that one finger swipes across
   it then come out right less often (73 % instead of 88 % with a gap of three keys). `--example swipe -- --random 2000 216` simulates a gap of four keys.
 - In peck mode, nothing is changed or added to what is typed: no spaces, no curly quotes, no period for two spaces. The owner wants that from Nintype 1.

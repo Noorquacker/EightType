@@ -85,9 +85,9 @@ final class WordCurve {
     void swipe(String text) {
         forgetStrokes();
         for (char c : text.toCharArray()) {
-            RectF key = find(c, 0).bounds;
-            if (word.way.isEmpty()) word.way.moveTo(key.centerX(), key.centerY());
-            else word.way.lineTo(key.centerX(), key.centerY());
+            KeyBox key = find(c, 0);
+            if (word.way.isEmpty()) word.way.moveTo(key.x, key.y);
+            else word.way.lineTo(key.x, key.y);
         }
         word.slid = true;
     }
@@ -122,7 +122,7 @@ final class WordCurve {
         KeyBox best = null;
         for (KeyBox k : keys) {
             if (!k.isLetter() || k.text.charAt(0) != plain.charAt(0)) continue;
-            if (best == null || Math.abs(k.bounds.centerX() - near) < Math.abs(best.bounds.centerX() - near)) best = k;
+            if (best == null || Math.abs(k.x - near) < Math.abs(best.x - near)) best = k;
         }
         return best;
     }
@@ -135,7 +135,7 @@ final class WordCurve {
         measure.getPosTan(0, start, null);
         for (char c : w.text.toCharArray()) {
             KeyBox k = find(c, stops.isEmpty() ? start[0] : stops.get(stops.size() - 1)[0]);
-            if (k != null) stops.add(new float[] {k.bounds.centerX(), k.bounds.centerY()});
+            if (k != null) stops.add(new float[] {k.x, k.y});
         }
         if (stops.size() < 2) return;
         Path piece = new Path();

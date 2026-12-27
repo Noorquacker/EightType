@@ -3,7 +3,6 @@ package com.nqind.noortype;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.os.Build;
 import android.util.SparseArray;
 import java.util.ArrayList;
@@ -71,7 +70,6 @@ final class FingerPainter {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), strip = new Paint();
     private final SparseArray<Mark> down = new SparseArray<>();
     private final List<Mark> lifted = new ArrayList<>();
-    private final RectF box = new RectF();
     private float[] corners = new float[0];
     private int[] shades = new int[0];
 
@@ -118,9 +116,7 @@ final class FingerPainter {
             float t = part(now - m.lifted, RING);
             if (m.slid || t >= 1) continue;
             // The key that was tapped lights up and stretches.
-            box.set(m.key.bounds);
-            box.inset(0, -box.height() * 0.25f * t);
-            keys.drawPressed(canvas, box, shade(0.3f * (float) Math.pow(1 - t, 1.6)));
+            keys.drawPressed(canvas, m.key, 0.25f * t, shade(0.3f * (float) Math.pow(1 - t, 1.6)));
         }
     }
 

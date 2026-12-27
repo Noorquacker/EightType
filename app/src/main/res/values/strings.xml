@@ -142,6 +142,8 @@
     <string name="layout">Layout</string>
     <string name="wide_layout">Layout in landscape</string>
     <string name="layout_about">%s. To drag it to size, open the menu of the keyboard, and then Resize</string>
+    <string name="arc">Arc for one hand</string>
+    <string name="arc_about">Like Nintype: the rows go around your thumb. The words are in the top bar then, also in compact mode</string>
     <string name="full_width">Full width</string>
     <string name="one_hand">One hand</string>
     <string name="split">Split</string>

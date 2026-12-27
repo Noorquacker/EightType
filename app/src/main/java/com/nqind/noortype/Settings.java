@@ -10,7 +10,10 @@ import android.util.DisplayMetrics;
 final class Settings {
     static final String AUTOSPACE = "pauses", PECK = "peck", SPEED = "speed", COMPACT = "compact", THEME = "theme", NIGHT_THEME = "night_theme";
 
-    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, compact, period, flicks, emojify;
+    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, period, flicks, emojify;
+    final boolean arc;  // for one hand
+    /** Whether the words are in the space bar. In an arc, there is no room for them. */
+    final boolean compact, compactWanted;
     final float pause, hold;  // seconds
     final float barHeight;  // 1 is usual
     private final Shape upright, wide;
@@ -38,7 +41,6 @@ final class Settings {
         curlyQuotes = s.getBoolean("quotes", true);
         phrases = s.getBoolean("phrases", true);
         bar = s.getString("bar", "flow");
-        compact = s.getBoolean(COMPACT, false);
         period = s.getBoolean("period", true);
         flicks = s.getBoolean("flicks", false);
         emojify = s.getBoolean("emojify", true);
@@ -61,6 +63,9 @@ final class Settings {
         misread = s.getBoolean("misread", false);
         upright = Shape.read(s, false);
         wide = Shape.read(s, true);
+        arc = KeyMesh.POSSIBLE && s.getBoolean("arc", true);
+        compactWanted = s.getBoolean(COMPACT, false);
+        compact = compactWanted && !(arc && shape(context.getResources().getDisplayMetrics()).kind == Shape.Kind.ONE_HAND);
         barHeight = s.getInt("bar_height", 100) / 100f;
         rows = numberRow ? 5 : 4;
         vibration = s.getString("vibration", "system");
