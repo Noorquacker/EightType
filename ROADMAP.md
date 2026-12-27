@@ -83,6 +83,7 @@ how much each is active.
 
 ## Done
 
+- [x] 0.0.7: emoji that slide in, search, emoji for the last word, the menu of held words, unit tests of the app
 - [x] 0.0.6: another package, com.nqind.noortype, so a new app for Android; no icon of its own for now
 - [x] 0.0.5: NoorType™. Slide and peck mode, the rainbow theme, big words with two thumbs, symbols and flicks like Nintype, compact mode
 - [x] 0.0.4: the flowing top bar, other words above and below every word, typing speed
