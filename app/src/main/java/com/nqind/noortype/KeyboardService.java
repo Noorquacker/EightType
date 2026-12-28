@@ -405,6 +405,7 @@ public final class KeyboardService extends InputMethodService
     @Override
     public void onUpdateSelection(int oldStart, int oldEnd, int start, int end, int composingStart, int composingEnd) {
         super.onUpdateSelection(oldStart, oldEnd, start, end, composingStart, composingEnd);
+        if (keys == null) return;  // not shown yet, and the field is read once it is
         // This is late, so what the field says now is compared, not what it said then.
         InputConnection field = getCurrentInputConnection();
         CharSequence text = field == null ? null : field.getTextBeforeCursor(CONTEXT, 0);
