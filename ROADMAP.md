@@ -50,6 +50,7 @@ The rest of this are AI-generated
       a comma, backspace and enter up for ?, backspace down for !, enter down for the menu. Ours as well: shift down for !
 - [x] Swiping right from 123 opens the emoji
 - [x] Address bars show that they are in peck mode, and it can be switched off there
+- [x] Number fields begin in peck mode as well, so backspace deletes one digit instead of the whole phone number
 - [ ] Go through the owner's misread swipes. Letters that were left out are the weakest point in simulation
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
       layouts with other letters (ñ)

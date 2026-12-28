@@ -93,7 +93,8 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
   one in `Colors`, and a string; old texts get its usual value. When the drawing changes, compare pictures of the ready-made themes.
 - The emulator with `-gpu swiftshader_indirect` crashes when the color picker opens. With `-gpu host` it does not.
 - `onUpdateSelection` comes late, and for fields in the same process at once, even before `commitText` returns.
-- Passwords are typed letter by letter and never reach the engine. Fields for addresses begin in peck mode, but browsers also search there, so
+- Passwords are typed letter by letter and never reach the engine. Fields for numbers and addresses begin in peck mode, the former
+  so that backspace deletes one digit and not the whole number. But browsers also search there, so
   swiping works; no capitals or spaces by themselves, and what is pecked there is not learned. Private mode has an engine of its own; close it only after
   `super.onDestroy()`, which still calls `onFinishInputView()`.
 - Drawing is plain Canvas. Lengths of effects are in units of 1/540 of the width, as in Nintype (`KeyPainter.unit`). Bending needs Android 10

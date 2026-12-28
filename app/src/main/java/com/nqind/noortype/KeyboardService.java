@@ -84,7 +84,8 @@ public final class KeyboardService extends InputMethodService
     private boolean strokesChanged, plain, secret;
     private boolean numeric;  // the field is for numbers
     // For web and mail addresses, where browsers also search: letters are pecked until the user swipes or switches that off.
-    private boolean address, peckAddress;
+    private boolean address;
+    private boolean peckHere;  // in fields for addresses or numbers, whatever the setting says
     // Pressed while a finger was still busy with the word before
     private Shift nextShift;  // or null
     private final ArrayDeque<Runnable> waiting = new ArrayDeque<>();
@@ -338,7 +339,7 @@ public final class KeyboardService extends InputMethodService
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         closeSearch();
-        if (!restarting) peckAddress = true;
+        if (!restarting) peckHere = true;
         start(info);
     }
 
@@ -355,7 +356,8 @@ public final class KeyboardService extends InputMethodService
         endChoices();
         closePanel();
         closeResizer();
-        setPecking(address ? peckAddress : settings.peck);
+        numeric = !text && type != InputType.TYPE_NULL;
+        setPecking(peckFirst() ? peckHere : settings.peck);
         boolean wanted = (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)) != 0;
         capitals = !address && search == null && (settings.capitals.equals("always") && text || settings.capitals.equals("field") && wanted);
         keyboard.setWriting(capitals, curlyQuotes());
@@ -363,7 +365,6 @@ public final class KeyboardService extends InputMethodService
         boolean newLine = action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
         CharSequence label = info.actionLabel != null ? info.actionLabel : getTextForImeAction(action);
         keys.setEnter(newLine ? R.drawable.enter : action == EditorInfo.IME_ACTION_SEARCH ? R.drawable.search : action == EditorInfo.IME_ACTION_SEND ? R.drawable.send : 0, label);
-        numeric = !text && type != InputType.TYPE_NULL;
         keys.show(numeric ? Page.SYMBOLS : Page.LETTERS);
         keyboard.setShift(Shift.NONE);
         startOver();
@@ -1601,8 +1602,8 @@ public final class KeyboardService extends InputMethodService
         boolean capital = capitalNext;
         finishWord();
         if (capital) shift(Shift.NEXT);
-        if (address) {  // only here
-            setPecking(peckAddress = !pecking);
+        if (peckFirst()) {  // only here
+            setPecking(peckHere = !pecking);
             if (!pecking) goOn();
             show();
             return;
@@ -1610,6 +1611,11 @@ public final class KeyboardService extends InputMethodService
         boolean apart = pecking || keyboard.needsSpace(before, "a");
         Settings.set(this, Settings.PECK, !pecking);  // and then onSharedPreferenceChanged()
         if (apart) goOn();
+    }
+
+    /** Otherwise backspace would delete a whole phone number at once. */
+    private boolean peckFirst() {
+        return address || numeric;
     }
 
     private void setPecking(boolean on) {
@@ -1635,7 +1641,7 @@ public final class KeyboardService extends InputMethodService
         keys.setPecking(false);
         capitalNext = false;
         quote = NONE;
-        if (address) peckAddress = false;
+        if (peckFirst()) peckHere = false;
         else Settings.set(this, Settings.PECK, false);
         if (typed.length == 0 && touchedBefore.isEmpty() && !address) goOn();
         show();
