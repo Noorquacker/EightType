@@ -138,4 +138,4 @@ Only after the owner said yes.
 1. Raise `versionCode` and `versionName` in `app/build.gradle`.
 2. `./gradlew :app:assembleRelease`, and try that APK in an emulator, not only the debug one.
 3. Check that `git ls-files` has nothing of `decomp/`.
-4. Commit, tag `v1.2.3`, push both, `gh release create` with the APK as `NoorType-1.2.3.apk` and notes for users.
+4. Commit, tag `v1.2.3`, push both, `gh release create --prerelease` with the APK as `NoorType-1.2.3.apk` and notes for users.
