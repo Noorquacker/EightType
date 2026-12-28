@@ -17,6 +17,8 @@ here, down from backspace for the exclamation mark.
 
 - **Swiping with any number of fingers.** A word can be one swipe, or several, or taps and swipes mixed, from both hands.
 - **Autospace.** Lifting the fingers for a moment ends the word. How long is up to you.
+- **Or no pauses at all**, as an experiment, like the conventional mode of Nintype 2: a swipe after a swipe is another word, and among taps the
+  dictionary finds the spaces. Swipe "and", tap "asifhe", swipe "can".
 - **An apostrophe right of the L**, to swipe or tap through: it's, don't, we'll.
 - **Learning.** New words after some use, what you usually correct, and which words follow each other. Hold a word in the bar to add it to the
   dictionary, to never see it again, or to say how its capitals are, once or from now on. *My words* lists everything, rates words and saves it all to a file.

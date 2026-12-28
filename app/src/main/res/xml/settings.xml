@@ -2,6 +2,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
     <PreferenceCategory android:title="@string/typing">
         <SwitchPreference android:key="pauses" android:title="@string/autospace" android:summary="@string/autospace_about" android:defaultValue="true" />
+        <SwitchPreference android:key="conventional" android:dependency="pauses" android:title="@string/conventional" android:summary="@string/conventional_about" android:defaultValue="false" />
         <com.nqind.noortype.SliderPreference android:key="pause" android:title="@string/pause" android:defaultValue="250" least="50" most="500" step="10" unit="ms" />
         <SwitchPreference android:key="peck" android:title="@string/peck" android:summary="@string/peck_about" android:defaultValue="false" />
         <ListPreference android:key="capitals" android:title="@string/capitals" android:summary="%s" android:defaultValue="always" android:entries="@array/capitals" android:entryValues="@array/capitals_values" />

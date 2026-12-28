@@ -139,6 +139,13 @@ final class Strokes {
         strokes.add((Stroke) stroke);
     }
 
+    /** The same for several: the last ones that were lifted. */
+    List<Object> takeLast(int count) {
+        List<Object> last = new ArrayList<>();
+        while (last.size() < count) last.add(0, takeLast());
+        return last;
+    }
+
     /** Those that were lifted, each after a tab: the finger, and x, y and milliseconds of each point. */
     @Override
     public String toString() {

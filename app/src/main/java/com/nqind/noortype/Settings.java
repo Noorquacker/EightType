@@ -10,7 +10,7 @@ import android.util.DisplayMetrics;
 final class Settings {
     static final String AUTOSPACE = "pauses", PECK = "peck", SPEED = "speed", COMPACT = "compact", THEME = "theme", NIGHT_THEME = "night_theme";
 
-    final boolean autospace, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, period, flicks, emojify;
+    final boolean autospace, conventional, peck, curlyQuotes, phrases, borders, hints, numberRow, speed, sound, ticks, clipboard, misread, period, flicks, emojify;
     final boolean arc;  // for one hand
     final float bend;  // of the arc, in rows
     /** Whether the words are in the space bar. In an arc, there is no room for them. */
@@ -35,6 +35,7 @@ final class Settings {
     Settings(Context context) {
         SharedPreferences s = preferences(context);
         autospace = s.getBoolean(AUTOSPACE, true);
+        conventional = autospace && s.getBoolean("conventional", false);
         peck = s.getBoolean(PECK, false);
         pause = s.getInt("pause", 250) / 1000f;
         hold = s.getInt("hold", 340) / 1000f;

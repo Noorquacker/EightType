@@ -231,6 +231,11 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         start();
     }
 
+    /** The word is done, but the last strokes belong to the next one. */
+    void nextWord(int strokes) {
+        if (curve != null) curve.next(strokes, clock + System.nanoTime() / 1e9);
+    }
+
     /** For the space bar. */
     void showSpeed(float wordsPerMinute, double seconds) {
         speed.target = wordsPerMinute;

@@ -30,6 +30,7 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
 | `engine/src/search.rs` | The beam search through the dictionary. The heart, and the slowest part |
 | `engine/src/keys.rs` | `Layout`: from keys on the screen to the units of the engine (a row is 54 high) |
 | `engine/src/spacing.rs` | Spaces around words, punctuation, endings such as 's |
+| `engine/src/conventional.rs` | Words without pauses: where to cut swipes and taps into words |
 | `engine/src/tuning.rs` | Curves that the scores depend on |
 | `engine/src/jni.rs`, `engine/android/` | The native methods, and `SwipeKeyboard.java`, the only class the app needs to know |
 | `app/.../KeyboardService.java` | The input method: what is typed, the bar, panels, modes |
@@ -73,6 +74,11 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
 ## Good to know
 
 - **The pause decides a lot.** Default 250 ms; the owner uses 90. Test with both. With 250, taps 180 ms apart are one word.
+- Conventional mode (a setting, off by default) has no pauses. Nintype 2, by its website: a swipe after a swipe is another word, taps get no space.
+  Ours also finds words among taps ("asifhe" is "as if he"), with the ratings of the word list and without correcting letters. So the open word may
+  be several: `KeyboardService.settleWords()` finishes those before the last swipe, and all of them at the end, one by one. Simulated sentences of old
+  novels with half of the words tapped came out right to 76 to 82 %, and to 87 to 92 % with a space bar after each word. A quarter of the rare words that
+  the list does not have are cut in two ("firewall"). A low tap is no missed space bar there: that swallowed B, N and M.
 - Flicks and long presses share one menu (`accents.rs`). What a flick from a letter offers is a text, the default first:
   `KeyboardService.flickOf()`. Only the top row has flicks up, because from the others that is a swipe ("lo").
 - With an `Arc`, everything goes on with straight rows: the pictures of the keys, `KeyBox.bounds`, the engine. `KeyMesh` bends what is drawn, and

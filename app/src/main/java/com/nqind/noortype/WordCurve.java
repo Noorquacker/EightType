@@ -39,6 +39,7 @@ final class WordCurve {
     private List<KeyBox> keys = new ArrayList<>();
     private Word word = new Word();
     private final SparseArray<Path> down = new SparseArray<>();  // the ways of the fingers that are not done
+    private final List<Path> done = new ArrayList<>();  // those of the word
     private final PathMeasure way = new PathMeasure();
     private final List<Word> old = new ArrayList<>();
 
@@ -61,6 +62,7 @@ final class WordCurve {
     }
 
     void down(int pointer, float x, float y) {
+        if (settings.curve.equals("off")) return;
         Path path = new Path();
         path.moveTo(x, y);
         down.put(pointer, path);
@@ -76,9 +78,25 @@ final class WordCurve {
         Path path = down.get(pointer);
         if (path == null) return;
         down.remove(pointer);
+        add(path);
+    }
+
+    private void add(Path path) {
         way.setPath(path, false);
         word.slid |= way.getLength() > 25 * unit;
         word.way.addPath(path);
+        done.add(path);
+    }
+
+    /** The word is done, but the last strokes belong to the next one. */
+    void next(int strokes, double now) {
+        List<Path> last = new ArrayList<>(done.subList(Math.max(done.size() - strokes, 0), done.size()));
+        done.removeAll(last);
+        word.way.reset();
+        for (Path path : done) word.way.addPath(path);
+        show("", now);
+        forgetStrokes();
+        for (Path path : last) add(path);
     }
 
     /** As if a finger had gone from key to key. */
@@ -93,6 +111,7 @@ final class WordCurve {
     }
 
     void forgetStrokes() {
+        done.clear();
         word.way.reset();
         word.slid = false;
     }
@@ -107,6 +126,8 @@ final class WordCurve {
             next.way.set(word.way);
             next.slid = word.slid;
             word.way.reset();
+        } else {
+            done.clear();
         }
         if (!word.text.isEmpty()) {
             word.left = now;

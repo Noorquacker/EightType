@@ -94,6 +94,7 @@ public final class KeyboardService extends InputMethodService
     private boolean erased;  // since then
     private double now;
     private double wordEnds = Double.MAX_VALUE;  // when the next touch will belong to another word
+    private boolean settling;  // see settleWords(): what is open changes, and the curve waits for the end of that
     private boolean capitals;  // at the start of sentences
     private boolean pecking;  // letters are taken as they are tapped, without corrections
     private boolean capitalNext;  // in the middle of a word that is pecked
@@ -376,7 +377,8 @@ public final class KeyboardService extends InputMethodService
         if (secret && incognito == null) incognito = Learned.privateKeyboard(this);
         keyboard = secret ? incognito : Learned.keyboard(this);
         if (letters != null) keyboard.setLayout(letters, bounds, width);
-        keyboard.setPauses(settings.autospace, settings.pause);
+        keyboard.setPauses(settings.autospace && !settings.conventional, settings.pause);
+        keyboard.setConventional(settings.conventional);
         keyboard.setWriting(capitals, curlyQuotes());
     }
 
@@ -508,8 +510,53 @@ public final class KeyboardService extends InputMethodService
     }
 
     private void finishWord() {
+        settleWords(true);
         if (typed.length > 0) choose(typed[0].text);
         else if (!keyboard.isTouching()) forgetStrokes();
+    }
+
+    /** Without pauses, the open word may be several. They are done one by one, so that each has its own suggestions. */
+    private void settleWords(boolean all) {
+        // Where nothing is learned, the engine forgets all strokes after the first word.
+        if (!settings.conventional || pecking || search != null || afterApostrophe()) return;
+        settling = true;
+        int left = 0;
+        while (typed.length > 0 && typed[0].text.indexOf(' ') > 0) {
+            String first = typed[0].text.substring(0, typed[0].text.indexOf(' '));
+            boolean known = strokes.count() == keyboard.strokeCount();  // otherwise there were long presses
+            int later = keyboard.settleWord(all, now);
+            if (later == 0) break;
+            left = later;
+            List<Object> rest = known ? strokes.takeLast(later) : new ArrayList<>();
+            if (!known) strokes.next();
+            update();
+            choose(first);
+            for (Object stroke : rest) strokes.putBack(stroke);
+            update();
+        }
+        settling = false;
+        if (left == 0) return;
+        keys.nextWord(left);
+        showCurve();
+    }
+
+    /** Taps have none, and what was swiped is the first one if the open word is several. */
+    private void showCurve() {
+        if (settling) return;
+        String text = typed.length > 0 && !pecking ? typed[0].text : "";
+        int space = settings.conventional ? text.indexOf(' ') : -1;
+        keys.showWord(space < 0 ? text : text.substring(0, space));
+    }
+
+    /** What the open word is to be instead. If that only changes the last one of several, the others stay as they are. */
+    private void chooseOpen(String text) {
+        String open = typed.length > 0 ? typed[0].text : "";
+        int last = open.lastIndexOf(' ') + 1;
+        if (settings.conventional && last > 0 && text.startsWith(open.substring(0, last)) && text.indexOf(' ', last) < 0) {
+            settleWords(true);
+            if (typed.length > 0 && typed[0].text.equals(open.substring(last))) text = text.substring(last);
+        }
+        choose(text);
     }
 
     /** Or strokes that mean nothing would spoil all that follows. */
@@ -592,7 +639,7 @@ public final class KeyboardService extends InputMethodService
         if (keys == null) return;
         if (search != null) search.show(before + composing());
         showShift();
-        keys.showWord(typed.length > 0 && !pecking ? typed[0].text : "");
+        showCurve();
         bar.setOn(peckButton, pecking || plain);
         bar.clear();
         bar.setFlowing(asked.isEmpty() || plain);
@@ -605,7 +652,7 @@ public final class KeyboardService extends InputMethodService
         } else if (settings.bar.equals("slots")) {
             showSlots();
         } else if (typed.length > 0) {
-            for (Suggestion s : typed) offer(s.text, true, () -> choose(s.text));
+            for (Suggestion s : typed) offer(s.text, true, () -> chooseOpen(s.text));
             for (String s : keyboard.completions(3, now)) offer(s, false, () -> choose(s));
         } else {
             if (!lastWord.isEmpty()) {
@@ -673,7 +720,7 @@ public final class KeyboardService extends InputMethodService
         closeWord();
         now = System.currentTimeMillis() / 1000.0;
         asked = "";
-        if (column.kind != FlowBar.Column.Kind.DONE) choose(text);
+        if (column.kind != FlowBar.Column.Kind.DONE) chooseOpen(text);
         else if (column.end == before.length() && !touchedAfter.isEmpty()) changeTouched(text);
         else change(column, text);
     }
@@ -746,9 +793,9 @@ public final class KeyboardService extends InputMethodService
     private void showSlots() {
         if (typed.length > 0) {
             String[] longer = keyboard.completions(1, now);
-            slot(typed.length > 1 ? typed[1].text : "", false, this::choose);
-            slot(typed[0].text, true, this::choose);
-            slot(longer.length > 0 ? longer[0] : typed.length > 2 ? typed[2].text : "", false, this::choose);
+            slot(typed.length > 1 ? typed[1].text : "", false, this::chooseOpen);
+            slot(typed[0].text, true, this::chooseOpen);
+            slot(longer.length > 0 ? longer[0] : typed.length > 2 ? typed[2].text : "", false, this::chooseOpen);
             return;
         }
         String[] others = {"", ""};
@@ -1420,7 +1467,11 @@ public final class KeyboardService extends InputMethodService
         if (strokesChanged) {
             strokesChanged = false;
             lifted = now;
+            settling = settings.conventional;
             update();
+            settling = false;
+            settleWords(false);
+            showCurve();
             float needed = keyboard.pauseNeeded();
             wordEnds = needed < 0 ? Double.MAX_VALUE : now + needed;
         }
@@ -1522,7 +1573,8 @@ public final class KeyboardService extends InputMethodService
         if (typed.length > 0) {
             boolean known = strokes.count() == typed[0].text.length();  // otherwise there were long presses
             if (known) strokes.tell(keyboard, true);
-            if (!known || settings.autospace && strokes.startsNewWord(keyboard, pointer)) {
+            // Without pauses, the dictionary would put spaces into what was pecked.
+            if (!known || settings.conventional || settings.autospace && strokes.startsNewWord(keyboard, pointer)) {
                 keyboard.clear();
                 finishWord();
             }

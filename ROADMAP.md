@@ -28,6 +28,9 @@ The goal: somebody who loved Nintype can switch without missing it. In order of 
 - [x] Shift that was tapped stays as it is when peck mode is entered or left. Auto capitalization can be found under that name in the settings
 - [x] Flicking up from the top row opens the menu of a long press, with the finger on the digit. Flicks down for punctuation have the same
       menu, and long rows of accents (A, O) stay on the screen
+- [x] Conventional mode of Nintype 2, as an experiment (off by default): a swipe after a swipe is another word, without any pause. Taps go on with
+      the word, and get spaces if the dictionary finds several words in them ("asifhe" is "as if he")
+- [ ] Conventional mode: ask the owner whether it is annoying. Which word fits after which is not considered yet ("form abel" for "for mabel")
 - [ ] More symbols next to the ones that are flicked down, such as / : ; as Nintype 2 has them. The owner will look up the layout; do not guess
 - [x] What is pecked stays as it is, as in Nintype 1: no spaces, curly quotes or periods that were not typed (S&T)
 

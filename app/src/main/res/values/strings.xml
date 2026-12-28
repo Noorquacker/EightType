@@ -49,6 +49,8 @@
     <string name="typing">Typing</string>
     <string name="autospace">Autospace</string>
     <string name="autospace_about">In slide mode, lifting the fingers for a moment ends a word</string>
+    <string name="conventional">Conventional (experiment)</string>
+    <string name="conventional_about">Like Nintype 2: no pauses. A swipe after a swipe is another word. Taps go on with the word, and get spaces where the dictionary finds several words in them</string>
     <string name="pause">Pause that ends a word</string>
     <string name="peck">Peck mode</string>
     <string name="peck_about">Exactly the letters you tap, without corrections. Swiping goes back to slide mode</string>
