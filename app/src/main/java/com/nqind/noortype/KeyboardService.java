@@ -39,7 +39,7 @@ import com.nqind.noortype.engine.SwipeKeyboard.Suggestion;
 public final class KeyboardService extends InputMethodService
         implements KeyboardView.Listener, FlowBar.Listener, EmojiPanel.Listener, EmojiSearch.Listener, EditPanel.Listener, Resizer.Listener,
         SharedPreferences.OnSharedPreferenceChangeListener {
-    private static final int CONTEXT = 200, SHOWN = 6, SHOWN_WORDS = 15;
+    private static final int CONTEXT = 200, LINE = 2000, SHOWN = 6, SHOWN_WORDS = 15;
     private static final double RESTORABLE = 8;  // seconds
     private static final int NONE = -1;
     private static final String COMMA = "cv", PERIOD = "bnm";  // flicked down from these letters
@@ -118,9 +118,12 @@ public final class KeyboardService extends InputMethodService
 
     private final ArrayDeque<Deleted> deleted = new ArrayDeque<>();
     private final Speed speed = new Speed();
+    // The line that the speed is about: what is selected in it and what comes after that, how much of it `before` is too short for, and all
+    // of it but the latter
+    private String selected = "", after = "", knownLine = "";
+    private int cutOff, lineLength;
     private final Strokes strokes = new Strokes();
     private Misreadings misreadings;  // null if they are not wanted
-    private double lifted;  // when the last stroke was done
     private final ShiftTaps shiftTaps = new ShiftTaps();
     private boolean shiftTapped;  // so what it is now was not decided by the text before the cursor
 
@@ -362,7 +365,6 @@ public final class KeyboardService extends InputMethodService
         keys.setEnter(newLine ? R.drawable.enter : action == EditorInfo.IME_ACTION_SEARCH ? R.drawable.search : action == EditorInfo.IME_ACTION_SEND ? R.drawable.send : 0, label);
         numeric = !text && type != InputType.TYPE_NULL;
         keys.show(numeric ? Page.SYMBOLS : Page.LETTERS);
-        showSpeed();
         keyboard.setShift(Shift.NONE);
         startOver();
     }
@@ -388,7 +390,7 @@ public final class KeyboardService extends InputMethodService
         closeSearch();
         finishWord();
         keys.rest();
-        speed.reset();
+        speed.close();
         if (misreadings != null) misreadings.forget();
         secret = false;
         if (incognito != null) {
@@ -426,16 +428,21 @@ public final class KeyboardService extends InputMethodService
         waiting.clear();
         InputConnection field = getCurrentInputConnection();
         if (field != null) field.finishComposingText();
-        CharSequence text = field == null || plain ? null : field.getTextBeforeCursor(CONTEXT, 0);
-        before = text == null ? "" : text.toString();
+        CharSequence text = field == null || plain ? null : field.getTextBeforeCursor(LINE, 0);
+        cutOff = 0;
+        before = cut(text == null ? "" : text.toString());
         tellBefore();
         if (plain) keyboard.setShift(Shift.NONE);  // a password is no sentence
         keyboard.resetSpacing();
-        CharSequence rest = field == null || plain ? null : field.getTextAfterCursor(CONTEXT, 0);
-        String after = rest == null ? "" : rest.toString();
+        CharSequence rest = field == null || plain ? null : field.getTextAfterCursor(LINE, 0);
+        after = rest == null ? "" : rest.toString();
+        if (after.indexOf('\n') >= 0) after = after.substring(0, after.indexOf('\n'));
+        CharSequence marked = field == null || plain ? null : field.getSelectedText(0);
+        selected = marked == null ? "" : marked.toString();
         Characters.Word word = Characters.lastWord(before);
         touchedBefore = word == null ? "" : before.substring(word.start);
         touchedAfter = word != null && word.emoji ? "" : after.substring(0, Characters.endOfLetters(after));
+        findLine();
         show();
     }
 
@@ -451,6 +458,15 @@ public final class KeyboardService extends InputMethodService
         return text.substring(Math.max(text.length() - length, 0));
     }
 
+    /** For `before`, which gets longer. */
+    private String cut(String text) {
+        int extra = text.length() - CONTEXT;
+        if (extra <= 0) return text;
+        int start = text.lastIndexOf('\n', extra - 1) + 1;
+        cutOff = text.codePointCount(start, extra) + (start == 0 ? cutOff : 0);
+        return text.substring(extra);
+    }
+
     // The text. `before` changes before the field does, which may answer with onUpdateSelection at once.
 
     private String composing() {
@@ -460,7 +476,8 @@ public final class KeyboardService extends InputMethodService
     private void apply(SwipeKeyboard.Edit edit) {
         InputConnection field = getCurrentInputConnection();
         if (field == null) return;
-        before = tail(before.substring(0, before.length() - edit.remove) + edit.insert, CONTEXT);
+        before = cut(before.substring(0, before.length() - edit.remove) + edit.insert);
+        selected = "";
         field.beginBatchEdit();
         if (edit.remove > 0) field.deleteSurroundingText(edit.remove, 0);
         field.commitText(edit.insert, 1);
@@ -470,10 +487,10 @@ public final class KeyboardService extends InputMethodService
     /** Removes the end of the text before the cursor. */
     private void remove(int length) {
         if (length == 0) return;
-        speed.startOver();
-        showSpeed();
-        deleted.addLast(new Deleted(before.substring(before.length() - length), now));
+        String gone = before.substring(before.length() - length);
+        deleted.addLast(new Deleted(gone, now));
         before = before.substring(0, before.length() - length);
+        if (gone.indexOf('\n') >= 0 && search == null) speed.join(lengthOf(wholeLine()));
         keyboard.resetSpacing();
         InputConnection field = getCurrentInputConnection();
         if (field != null) field.deleteSurroundingText(length, 0);
@@ -502,8 +519,7 @@ public final class KeyboardService extends InputMethodService
 
     private void show(Suggestion[] suggestions) {
         typed = suggestions;
-        if (typed.length > 0) speed.type(lettersOf(typed[0].text), lifted);
-        showSpeed();
+        if (typed.length > 0) selected = "";
         InputConnection field = getCurrentInputConnection();
         if (field != null) field.setComposingText(composing(), 1);
         show();
@@ -622,13 +638,14 @@ public final class KeyboardService extends InputMethodService
         InputConnection field = getCurrentInputConnection();
         if (field == null) return;
         int start = touchedBefore.length(), end = touchedAfter.length();
+        after = after.substring(end);
         if (recording()) misreadings.replace(touchedBefore + touchedAfter, text);
         keyboard.replace(touchedBefore + touchedAfter, text, 0, now);
         touchedBefore = text;
         touchedAfter = "";
         before = before.substring(0, before.length() - start);
         String insert = keyboard.insertWord(before, text).insert;  // the next word gets a space
-        before = tail(before + insert, CONTEXT);
+        before = cut(before + insert);
         tellBefore();
         field.beginBatchEdit();
         field.deleteSurroundingText(start, end);
@@ -639,6 +656,7 @@ public final class KeyboardService extends InputMethodService
 
     private void show() {
         if (keys == null) return;
+        showSpeed();
         if (search != null) search.show(before + composing());
         showShift();
         showCurve();
@@ -721,6 +739,7 @@ public final class KeyboardService extends InputMethodService
     public void onChoose(FlowBar.Column column, String text) {
         closeWord();
         now = System.currentTimeMillis() / 1000.0;
+        touched(now);
         asked = "";
         if (column.kind != FlowBar.Column.Kind.DONE) chooseOpen(text);
         else if (column.end == before.length() && !touchedAfter.isEmpty()) changeTouched(text);
@@ -783,12 +802,35 @@ public final class KeyboardService extends InputMethodService
 
     // Typing speed
 
-    private static int lettersOf(String text) {
-        return text.replace(" ", "").length();
+    private void touched(double time) {
+        if (!plain && search == null) speed.touch(time);
+    }
+
+    private String wholeLine() {
+        return before.substring(before.lastIndexOf('\n') + 1) + composing() + selected + after;
+    }
+
+    /** In characters, 0 if it is blank */
+    private int lengthOf(String line) {
+        int more = before.indexOf('\n') < 0 ? cutOff : 0;
+        return more == 0 && line.trim().isEmpty() ? 0 : more + line.codePointCount(0, line.length());
+    }
+
+    /** The cursor was put somewhere, maybe only elsewhere in the same line. */
+    private void findLine() {
+        if (search != null) return;
+        String known = knownLine, found = wholeLine();
+        int length = lengthOf(found);
+        // Of a long one, not the same part may be cut off.
+        if (length != lineLength || !known.endsWith(found) && !found.endsWith(known)) speed.moveTo(length);
     }
 
     private void showSpeed() {
-        if (settings.speed && keys != null) keys.showSpeed(speed.wordsPerMinute(), speed.seconds());
+        if (!plain && search == null) {
+            knownLine = wholeLine();
+            speed.write(lineLength = lengthOf(knownLine));
+        }
+        if (settings.speed) keys.showSpeed(speed.wordsPerMinute(), speed.seconds());
     }
 
     /** Like the original: another word, the word, and one that it may become. */
@@ -827,6 +869,7 @@ public final class KeyboardService extends InputMethodService
 
     private void tapped(Runnable action) {
         now = System.currentTimeMillis() / 1000.0;
+        touched(now);
         action.run();
     }
 
@@ -1045,6 +1088,10 @@ public final class KeyboardService extends InputMethodService
     private void insert(String text) {
         now = System.currentTimeMillis() / 1000.0;
         apply(new SwipeKeyboard.Edit(0, text));
+        if (!plain && search == null) {
+            if (text.indexOf('\n') >= 0) speed.moveTo(lengthOf(wholeLine()));
+            else speed.paste(text.codePointCount(0, text.length()));
+        }
         keyboard.resetSpacing();
         tellBefore();
         lastWord = "";
@@ -1101,6 +1148,7 @@ public final class KeyboardService extends InputMethodService
         String tail = before.substring(word.end);
         int length = before.length() - word.start, after = inside ? touchedAfter.length() : 0;
         before = before.substring(0, word.start) + text + tail;
+        this.after = this.after.substring(after);
         field.beginBatchEdit();
         field.deleteSurroundingText(length, after);
         field.commitText(text + tail, 1);
@@ -1253,6 +1301,7 @@ public final class KeyboardService extends InputMethodService
             symbol = null;
             shiftTaps.interrupt();
         }
+        if (action == KeyboardView.Action.DOWN || action == KeyboardView.Action.UP) touched(time);
         if (!asked.isEmpty()) ask("");
         if (action != KeyboardView.Action.DOWN && !strokes.isTouching(pointer)) {  // see endStrokes() and endFlick()
             if (action != KeyboardView.Action.MOVE) keyboard.cancel(pointer);
@@ -1437,6 +1486,7 @@ public final class KeyboardService extends InputMethodService
     @Override
     public void onSymbol(KeyboardView.Action action, int pointer, String text, float x, float y, double time) {
         now = time;
+        if (action == KeyboardView.Action.DOWN || action == KeyboardView.Action.UP) touched(time);
         if (pointer == choosing && action != KeyboardView.Action.DOWN) {
             onLetters(action, pointer, x, y, time);
             return;
@@ -1468,7 +1518,6 @@ public final class KeyboardService extends InputMethodService
         if (keyboard.isTouching()) return;  // there is more to come
         if (strokesChanged) {
             strokesChanged = false;
-            lifted = now;
             settling = settings.conventional;
             update();
             settling = false;
@@ -1601,7 +1650,6 @@ public final class KeyboardService extends InputMethodService
 
     private void showPecked(String word) {
         wordEnds = Double.MAX_VALUE;
-        lifted = now;
         show(word.isEmpty() ? new Suggestion[0] : new Suggestion[] {new Suggestion(word, 0, true)});
     }
 
@@ -1643,6 +1691,8 @@ public final class KeyboardService extends InputMethodService
         finishWord();
         if (sendDefaultEditorAction(true)) return;
         before += "\n";
+        selected = "";
+        speed.moveTo(lengthOf(wholeLine()));
         getCurrentInputConnection().commitText("\n", 1);
         keyboard.resetSpacing();
         tellBefore();
@@ -1657,9 +1707,6 @@ public final class KeyboardService extends InputMethodService
         }
         asked = "";
         finishWord();
-        speed.type(1, now);
-        speed.finish(1);
-        showSpeed();
         if (address || pecking) {
             boolean digit = Character.isDigit(text.charAt(0));  // the only one that slide mode always puts apart from a word
             typeExactly(digit && keyboard.needsSpace(before, "a") ? " " + text : text);
@@ -1719,6 +1766,7 @@ public final class KeyboardService extends InputMethodService
                 keys.show(keys.page() == Page.LETTERS ? Page.SYMBOLS : Page.LETTERS);
                 break;
             case SPACE:
+                touched(time);
                 waiting.add(this::space);
                 strokesDone();
                 if (!numeric) keys.show(Page.LETTERS);
@@ -1768,6 +1816,7 @@ public final class KeyboardService extends InputMethodService
             return;
         }
         now = System.currentTimeMillis() / 1000.0;
+        if (action == KeyboardView.Action.DOWN || action == KeyboardView.Action.UP) touched(now);
         switch (action) {
             case DOWN:
                 endFlick();
@@ -1833,9 +1882,11 @@ public final class KeyboardService extends InputMethodService
 
     private void delete(boolean word) {
         InputConnection field = getCurrentInputConnection();
-        CharSequence selected = field == null ? null : field.getSelectedText(0);
-        if (selected != null && selected.length() > 0) {
+        CharSequence marked = field == null ? null : field.getSelectedText(0);
+        if (marked != null && marked.length() > 0) {
             field.commitText("", 1);
+            selected = "";
+            showSpeed();  // it still is the same line
             startOver();
             return;
         }
@@ -1861,7 +1912,8 @@ public final class KeyboardService extends InputMethodService
         if (d == null || now - d.time > RESTORABLE) return;
         InputConnection field = getCurrentInputConnection();
         if (field == null) return;
-        before = tail(before + d.text, CONTEXT);
+        before = cut(before + d.text);
+        if (d.text.indexOf('\n') >= 0 && search == null) speed.moveTo(lengthOf(wholeLine()));
         field.commitText(d.text, 1);
         tellBefore();
         show();
@@ -1878,6 +1930,7 @@ public final class KeyboardService extends InputMethodService
         BackspaceStep[] steps = keyboard.backspaceFrame(elapsed);
         if (steps.length > 0) {
             now = time;
+            touched(time);
             run(steps);
         }
         if (typed.length > 0 && settings.autospace && !keyboard.isTouching() && time >= wordEnds) {

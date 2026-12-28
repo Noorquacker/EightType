@@ -1,69 +1,88 @@
 package com.nqind.noortype;
 
-import java.util.ArrayDeque;
-
 /**
- * How fast the user types, in words per minute, counted as Nintype does: five letters are a word, spaces are not counted, and it is the
- * average of the last seconds. After a break it starts over.
+ * How fast the user types, in words per minute: what is there of a line in the end, divided by the time from the first touch to the last one,
+ * with all mistakes and their corrections. As usual, five characters are a word, and spaces are characters. As long as nothing is typed
+ * in a line, it is the speed of the last one.
  */
 final class Speed {
-    private static final double BREAK = 3, LAST = 7;  // seconds
-    /** The first word began a moment before it was done. */
-    private static final double HEAD_START = 0.6, AT_LEAST = 1.5;
+    private static final double WORD = 5;  // characters
+    private static final double AT_LEAST = 1;  // seconds, or a single tap would be the fastest of all
+    private static final double GIVEN_UP = 13;  // seconds without a touch, when all that was typed of a line is deleted
 
-    private static final class Word {
-        final int letters;
-        final double time;  // when it was done
+    private static final class Line {
+        int there;  // characters that were not typed now
+        int length;
+        double started = -1, last;
 
-        Word(int letters, double time) {
-            this.letters = letters;
-            this.time = time;
+        Line(int length) {
+            there = this.length = length;
+        }
+
+        int typed() {
+            return started < 0 ? 0 : length - there;
+        }
+
+        float wordsPerMinute() {
+            return (float) (typed() / WORD * 60 / Math.max(last - started, AT_LEAST));
         }
     }
 
-    private final ArrayDeque<Word> words = new ArrayDeque<>();
-    private Word open;  // may still change
-    private double started = -1, last;
+    private Line line = new Line(0);
+    private Line previous;  // null if there is none
+    private float speedBefore;
+    private boolean away;  // the keyboard was closed, which is no time to type
+    private double begun = -1, last;
 
-    /** What is typed so far of the word that is not finished yet. */
-    void type(int letters, double time) {
-        if (started < 0) started = time;
-        open = new Word(letters, time);
+    /** Of a finger, for anything that types, deletes or corrects. */
+    void touch(double time) {
+        if (begun < 0) begun = time;
         last = time;
-        if (!words.isEmpty() && time - words.getLast().time > BREAK) words.clear();
+        if (line.started < 0 || line.typed() <= 0 && time - line.last > GIVEN_UP) line.started = time;
+        else if (away) line.started += time - line.last;
+        away = false;
+        line.last = Math.max(time, line.started);
     }
 
-    /** It is finished, maybe as another one. */
-    void finish(int letters) {
-        if (open == null) return;
-        words.addLast(new Word(letters, open.time));
-        while (words.getLast().time - words.getFirst().time > LAST) words.removeFirst();
-        open = null;
+    /** @param length of the line now, 0 if it is blank */
+    void write(int length) {
+        line.length = length;
+        line.there = Math.min(line.there, length);  // what is typed again counts
     }
 
-    /** Something was deleted, so it says nothing any more. */
-    void startOver() {
-        words.clear();
-        open = null;
+    /** Some of the line was pasted, or is an emoji. write() comes after it. */
+    void paste(int length) {
+        line.there += length;
+        line.length += length;
     }
 
-    void reset() {
-        startOver();
-        started = -1;
+    /** The cursor is in another line, or the text was sent. */
+    void moveTo(int length) {
+        if (line.typed() > 0) {
+            previous = line;
+            speedBefore = line.wordsPerMinute();
+        }
+        line = new Line(length);
     }
 
-    /** 0 if nothing was typed lately. */
+    /** The break before this line was deleted. */
+    void join(int length) {
+        Line before = previous;
+        moveTo(length);
+        if (before != null && before.length == length) line = before;
+    }
+
+    void close() {
+        away = true;
+        begun = -1;
+    }
+
     float wordsPerMinute() {
-        int letters = open == null ? 0 : open.letters, count = words.size() + (open == null ? 0 : 1);
-        if (count == 0) return 0;
-        for (Word w : words) letters += w.letters;
-        double from = words.isEmpty() ? open.time : words.getFirst().time, to = open == null ? words.getLast().time : open.time;
-        double time = to - from + HEAD_START;
-        return (float) (letters * 12 / (count == 1 ? Math.max(time, AT_LEAST) : time));
+        return line.typed() > 0 ? line.wordsPerMinute() : speedBefore;
     }
 
-    /** From the first word to the last, breaks included. */
+    /** Since the keyboard was opened, from the first touch to the last, breaks included. */
     double seconds() {
-        return started < 0 ? 0 : last - started;
+        return begun < 0 ? 0 : last - begun;
     }
 }

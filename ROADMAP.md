@@ -53,7 +53,8 @@ The rest of this are AI-generated
 - [ ] Go through the owner's misread swipes. Letters that were left out are the weakest point in simulation
 - [ ] Other languages: Android has word lists in the same format for about 25, Spanish first. Needs a list per language, a way to switch, and
       layouts with other letters (ñ)
-- [ ] The space bar's flash that shows when a pause ends the word: could follow the typing rhythm. Ask the owner what he meant by "averaged out"
+- [x] Typing speed "averaged out": of the whole line, with the time for mistakes, instead of the last seconds
+- [x] Words that are deleted and swiped again and again are saved with all tries, for those who save misread swipes
 - [ ] A current Gradle plugin (8.5.1 or later aligns libraries for 16 KB pages by itself), target the current Android
 
 ## The look and feel of Nintype

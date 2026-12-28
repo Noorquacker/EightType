@@ -156,7 +156,7 @@
     <string name="height">Height of the keys</string>
     <string name="number_row">Number row</string>
     <string name="speed">Typing speed in the space bar</string>
-    <string name="speed_about">Words per minute over the last seconds. Below it, how long you have been typing.</string>
+    <string name="speed_about">Words per minute of the line you are typing, or of the last one until you begin. A word is five characters. Fixing mistakes takes time, but what you delete does not count. Below it, how long you have been typing.</string>
     <string name="hints">Digits on the top letters</string>
     <string name="hints_about">Flick up from one of them, or hold it, for its digit and more</string>
     <string name="borders">Shapes around the keys</string>

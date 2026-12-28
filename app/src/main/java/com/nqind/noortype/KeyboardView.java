@@ -66,7 +66,6 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
     private static final String[] SYMBOLS = {DIGITS, "-/:;()$&@\""}, MORE = {"[]{}#%^*+=", "_\\|~<>£€¥•"}, NUMBERS = {"()123= ", "%/456-+", ".789", "*0#"};
     private static final double FLASH = 0.2;
     private static final float HOLD_MENU = 1.5f;  // times longer than letters: thumbs may rest there
-    private static final float SLOWEST = 10;  // that is shown as a speed
     private static final float TICK = 20, SLIDE = 16, FLICK = 12;  // units; see KeyPainter. The last ones are where a tap ends, and when it is lifted.
 
     enum Page { LETTERS, SYMBOLS, MORE, NUMBERS }
@@ -759,7 +758,7 @@ final class KeyboardView extends View implements Choreographer.FrameCallback {
         traces.drawKeys(canvas, lastFrame);
         curve.draw(canvas, lastFrame);
         painter.drawLabels(canvas, pulls);
-        for (KeyBox b : keys) if (b.kind == Kind.SPACE && settings.speed && speed.value > SLOWEST) painter.drawSpeed(canvas, speedBounds(b), speed.value, seconds);
+        for (KeyBox b : keys) if (b.kind == Kind.SPACE && settings.speed) painter.drawSpeed(canvas, speedBounds(b), speed.value, seconds);
         if (quick != null) quick.draw(canvas, lastFrame);
         if (choices == null) {
             traces.draw(canvas, lastFrame);

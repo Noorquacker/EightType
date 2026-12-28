@@ -37,7 +37,7 @@ here, down from backspace for the exclamation mark.
 - **Themes of your own.** Take one of the ready-made ones and change its colors, corners, gaps, edges and stripes, with the keyboard right
   above it to try. One for light and one for dark mode, if you want, and they can be shared as text.
 - **Settings that show at once** on the keyboard: height, number row, vibration and more.
-- **Your typing speed** in the space bar, if you want.
+- **Your typing speed** in the space bar, if you want: of the whole line, with the time that mistakes took.
 - **Private.** The app has no internet permission. Passwords never reach the engine, and private mode learns nothing. Who wants to
   help can let it save the swipes it misread, for a file to export.
 

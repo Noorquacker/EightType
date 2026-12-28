@@ -47,7 +47,7 @@ People see the name with the ™. Up to 0.0.4 it was EightType, and up to 0.0.5 
 | `app/.../Arc.java` | The bent rows for one hand. See below |
 | `app/.../ShiftTaps.java` | What taps on shift do |
 | `app/.../Rainbow.java`, `Shimmer.java` | Moving colors of the rainbow theme; its curve, that glows and bursts into streaks |
-| `app/.../Speed.java` | Words per minute for the space bar |
+| `app/.../Speed.java` | Words per minute for the space bar: of the line, not of the moment |
 | `app/.../KeyPainter.java`, `KeyMesh.java`, `Pulls.java` | Keys as pictures that bend: `Pulls` says how far each point moves, the mesh does it |
 | `app/.../FingerPainter.java`, `WordCurve.java`, `Fabric.java` | Trail, disc and rings; the word as a curve; the background |
 | `app/.../Settings.java`, `res/xml/settings.xml` | A setting is a line in each, and a string |
@@ -103,6 +103,12 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
 - Before anything is done with a word of the bar, the open one is finished (`KeyboardService.settle()`), because that moves the others.
 - How a word is written is in its flags; a new one gets them from its first use, without the capital that starts a sentence. In slide mode
   a tapped word is written as the dictionary has it, with what was tapped right after it in the suggestions; in peck mode it stays as it is.
+- The typing speed is that of a line, as the owner wants it: the characters that are there in the end by five, divided by all the time from the first
+  touch to the last, so mistakes cost time and are no words. Swiping is too uneven for the speed of the moment. Pauses count, but not the time
+  while the keyboard is closed. `KeyboardService.showSpeed()` tells `Speed` how long the line is after each change; `findLine()` finds out whether the
+  cursor is still in it. Pasted text and emoji do not count.
+- Saved misreadings (`Misreadings`): a deleted word is only written when another one stays, so that no wrong try passes for what was meant. All tries of
+  the same word are written, as "retyped". Two or more without a word that stays are "erased", with nothing as what was meant.
 - `&` in the dictionary stands for everything that is not a letter, such as apostrophes.
 - The order of the float operations in the engine is on purpose: its scores were the same as Nintype's, bit for bit. `sort.rs` is there for the
   same reason. If you rearrange something for beauty, compare the scores on many words.
