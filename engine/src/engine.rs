@@ -16,6 +16,7 @@
 use std::collections::BTreeMap;
 
 use crate::completion::{Completion, RecentWords, complete};
+use crate::conventional::{Pieces, several_words};
 use crate::dictionary::Dictionary;
 use crate::keys::{Geometry, WILDCARD, dictionary_letter};
 use crate::math::{Chaser, Vec2, angle_between, degrees, max, min, vec2};
@@ -33,6 +34,8 @@ pub struct WordBreakOptions {
     pub at_space_taps: bool,
     /// A pause between strokes may be a space.
     pub at_pauses: bool,
+    /// Instead of that: a swipe after a swipe is another word, and taps are where the dictionary says. Pauses do not matter.
+    pub conventional: bool,
     /// In seconds
     pub pause: f32,
     /// A complete word stays open for so many seconds more, unless another one starts.
@@ -56,7 +59,14 @@ impl Default for EngineOptions {
             timeline: TimelineOptions::default(),
             search: SearchOptions { visit_limit: 3, effort: Some(1.0) },
             expected_words: BTreeMap::new(),
-            breaks: WordBreakOptions { at_space_taps: true, at_pauses: false, pause: 0.25, stay: 7.0, slow_strokes: 4 },
+            breaks: WordBreakOptions {
+                at_space_taps: true,
+                at_pauses: false,
+                conventional: false,
+                pause: 0.25,
+                stay: 7.0,
+                slow_strokes: 4,
+            },
         }
     }
 }
@@ -80,6 +90,8 @@ pub struct Engine {
     undone: usize,
     /// For the first so many strokes, as far as they were needed
     best_scores: Vec<Option<f32>>,
+    /// What parts of the strokes may be
+    pieces: Pieces,
     /// A word split at a short pause makes shorter ones expected for a while.
     impatience: Chaser<f32>,
 }
@@ -112,6 +124,7 @@ impl Engine {
             next_word: Vec::new(),
             undone: 0,
             best_scores: Vec::new(),
+            pieces: Pieces::new(),
             impatience,
         }
     }
@@ -238,6 +251,7 @@ impl Engine {
             || self.strokes.iter().any(|o| skip_pushed_start(&mut s, o.points.iter(), unit));
         if self.strokes.iter_mut().any(|o| skip_pulled_end(o, &s)) {
             self.best_scores.clear();
+            self.pieces.clear();
         }
         self.strokes.push(s);
     }
@@ -258,6 +272,7 @@ impl Engine {
     pub fn next_word(&mut self) {
         self.strokes.clear();
         self.best_scores.clear();
+        self.pieces.clear();
         self.undone = 0;
         for s in std::mem::take(&mut self.next_word) {
             self.add(s);
@@ -271,6 +286,7 @@ impl Engine {
         }
         self.strokes.truncate(self.without_last(self.strokes.len()));
         self.best_scores.truncate(self.strokes.len() + 1);
+        self.pieces.retain(|&(_, to), _| to <= self.strokes.len());
         self.undone = if self.strokes.is_empty() { 0 } else { self.undone + 1 };
         true
     }
@@ -326,7 +342,9 @@ impl Engine {
         let mut words = self.search(&t, dictionary, self.options.search, most.max(7));
         let doubtful = words.first().is_none_or(|w| w.score < DOUBTFUL);
         let mut tried = false;
+        // Without pauses, a tap that is low is a letter: "should", then "not".
         if self.options.breaks.at_space_taps
+            && !self.options.breaks.conventional
             && doubtful
             && !t.only_taps
             && let Some(tap) = self.space_tap(strokes)
@@ -345,6 +363,14 @@ impl Engine {
                 shorter = Some(p.duration / self.options.breaks.pause * 0.85);
             }
             tried = true;
+        }
+        if self.options.breaks.conventional {
+            let mut pieces = std::mem::take(&mut self.pieces);
+            let strokes = &self.strokes[..count.min(self.strokes.len())];
+            let search = |part: &[Stroke]| self.search_part(dictionary, part, 3);
+            words.extend(several_words(strokes, &self.keyboard, dictionary, &mut pieces, search));
+            words = sort_vec(words, |a, b| b.score < a.score);
+            self.pieces = pieces;
         }
         if doubtful
             && !tried
@@ -426,11 +452,22 @@ impl Engine {
         sort_vec(words, |a, b| b.score < a.score)
     }
 
+    /// How many strokes wait for the next word
+    pub fn put_aside(&self) -> usize {
+        self.next_word.len()
+    }
+
+    /// Whether there is more than taps among the strokes, from one of them on
+    pub fn swipes_from(&self, first: usize) -> bool {
+        self.strokes[first..].iter().any(|s| !s.is_simple_tap(&self.keyboard))
+    }
+
     /// Puts the strokes of the second word aside until the next one, and leaves those of the first.
     pub fn split(&mut self, at: Split) {
         self.next_word = self.strokes.split_off(at.second_from);
         self.strokes.truncate(at.first_until);
         self.best_scores.clear();
+        self.pieces.clear();
     }
 
     /// The stroke that may have been meant for the space bar: a tap right above it, lower than what is around it
@@ -587,7 +624,7 @@ impl Engine {
 
     /// With pauses: how long after a stroke another one starts a new word, in seconds. None while letters are tapped slowly
     pub fn pause_needed(&self) -> Option<f32> {
-        if self.is_pecking() {
+        if self.options.breaks.conventional || self.is_pecking() {
             None
         } else if self.only_taps() {
             Some(self.longest_wait())
@@ -604,7 +641,9 @@ impl Engine {
     /// With pauses: whether the word is complete because nothing happened for long enough. To be asked on every frame
     pub fn finished_by_pause(&self, time: f64) -> bool {
         let breaks = &self.options.breaks;
-        if !breaks.at_pauses || self.is_touching() || self.is_pecking() || (self.only_taps() && self.slow_strokes()) {
+        // What is only tapped may be the beginning of anything.
+        let open = if breaks.conventional { self.only_taps() } else { self.is_pecking() || (self.only_taps() && self.slow_strokes()) };
+        if !(breaks.at_pauses || breaks.conventional) || self.is_touching() || open {
             return false;
         }
         self.last_end().is_some_and(|last| f64::from(self.longest_wait() + breaks.stay) < time - last.end_time + -0.14)

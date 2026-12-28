@@ -118,6 +118,15 @@ public final class SwipeKeyboardTest {
             swipe(k, "fox");
             check(k.suggestions(1, now)[0].text.equals("FOX"), "a word after nonsense");
             k.clear();
+            k.setConventional(true);
+            swipe(k, "fox");
+            swipe(k, "dog");
+            check(k.suggestions(1, now)[0].text.equals("FOX DOG") && k.strokeCount() == 2, "two swipes, two words");
+            check(k.settleWord(false, now) == 1 && k.strokeCount() == 1, "the first one is done");
+            k.commit("FOX", now);
+            check(k.suggestions(1, now)[0].text.equals("DOG") && k.settleWord(true, now) == 0, "the second one is left");
+            k.setConventional(false);
+            k.clear();
             check(k.insertWord("", "Hi").insert.equals("Hi") && k.insertWord("Hi", "you").insert.equals(" you"), "spaces");
             check(k.needsSpace("Hi you", "it") && !k.needsSpace("Hi you ", "it"), "needs a space");
             check(!k.needsSpace("Hi John", "\u2019s") && k.needsSpace("Hi John", "\u2019cause"), "endings belong to the word before");

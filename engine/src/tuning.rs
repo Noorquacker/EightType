@@ -112,6 +112,9 @@ pub const PAUSE_IS_SPACE: Curve = Curve(&[(0.5, 0.1), (0.6, 0.3), (0.7, 0.7), (0
 /// If there is another one as long
 pub const PAUSE_IS_SPACE_WITH_RIVAL: Curve = Curve(&[(0.5, 0.1), (0.6, 0.2), (0.7, 0.5), (0.8, 0.78), (0.9, 0.94), (1.0, 1.1)]);
 
+/// What a space costs between two swipes, by seconds. Below 0 it is likely. Thumbs that share a word follow each other at once.
+pub const SPACE_BETWEEN_SWIPES: Curve = Curve(&[(0.0, 0.0), (0.05, -1.0), (0.12, -5.0), (0.3, -16.0), (0.5, -30.0)]);
+
 // Completion
 /// By seconds
 pub const AGE_OF_USE: Curve = Curve(&[(0.0, 1.0), (3600.0, 0.9), (86400.0, 0.8), (2592000.0, 0.5)]);

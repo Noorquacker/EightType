@@ -111,6 +111,8 @@ pub struct Composer {
     shift: Option<Shift>,
     deleted: Option<Committed>,
     waiting: Vec<Correction>,
+    /// The first of several words, see [`Composer::settle_word`]
+    settled: Option<String>,
     /// See [`Composer::similar`]
     similar: BTreeMap<String, Vec<Suggestion>>,
 }
@@ -165,6 +167,7 @@ impl Composer {
             shift: None,
             deleted: None,
             waiting: Vec::new(),
+            settled: None,
             similar: BTreeMap::new(),
         }
     }
@@ -282,6 +285,24 @@ impl Composer {
         true
     }
 
+    /// In conventional mode, when suggestions() begins with several words: leaves only the strokes of the first one, which is to be
+    /// committed then. The others come back after that. False if there is nothing to do. Without `all`, only words before the last
+    /// swipe are done, as the taps after it may still turn out to be something else.
+    pub fn settle_word(&mut self, all: bool, now: f64) -> bool {
+        if !self.engine.options.breaks.conventional {
+            return false;
+        }
+        let best = self.suggestions(1, now);
+        let Some(best) = best.first() else { return false };
+        let (Some(split), Some((first, _))) = (best.split, best.text.split_once(' ')) else { return false };
+        if !all && !self.engine.swipes_from(split.second_from) {
+            return false;
+        }
+        self.settled = Some(first.to_owned());
+        self.engine.split(split);
+        true
+    }
+
     /// Takes back the last strokes of the word being typed; false if there is none. Who corrects letters means them, so tapped text
     /// comes first from then on, and context does not count.
     pub fn undo(&mut self) -> bool {
@@ -355,8 +376,23 @@ impl Composer {
                 shown.insert(at + 1, Suggestion { text, ..s });
             }
         }
+        if self.engine.options.breaks.conventional && most > 1 {
+            self.vary_last_word(&mut shown);
+        }
         shown.truncate(most);
         shown
+    }
+
+    /// Several words of which the last one is tapped: offers others in its place, after the letters without spaces.
+    fn vary_last_word(&mut self, shown: &mut Vec<Suggestion>) {
+        let Some(best) = shown.first().cloned() else { return };
+        let (Some(split), Some((before, last))) = (best.split, best.text.rsplit_once(' ')) else { return };
+        if self.engine.swipes_from(split.second_from) {
+            return;
+        }
+        let at = if shown.get(1).is_some_and(|s| s.literal) { 2 } else { 1 };
+        let others = self.similar(last).into_iter().skip(1).map(|o| Suggestion { text: format!("{before} {}", o.text), ..best.clone() });
+        shown.splice(at..at, others);
     }
 
     fn as_typed(&self, text: &str) -> String {
@@ -370,10 +406,18 @@ impl Composer {
         let Some(typed) = TypedText::of(strokes, self.engine.keyboard()) else { return };
         let rated_low = self.dictionary.find(&typed.text).is_some_and(|w| f32::from(w.score) / 255.0 < 0.5);
         let ending = typed.text.len() > 1 && typed.text.starts_with('\''); // nobody hits the apostrophe first by mistake
+        let usual = typed.score(rated_low, out.first().map_or(0.0, |s| s.score));
         let score = if ending || self.engine.undone() > 0 || count < strokes.len() {
+            // The same letters with spaces are what was typed as well.
+            if self.engine.options.breaks.conventional
+                && let Some(spaced) = out.first_mut().filter(|s| s.split.is_some() && s.score > usual)
+                && spaced.text.replace([' ', '\''], "") == typed.text
+            {
+                spaced.score = SURELY_TYPED + 1.0;
+            }
             SURELY_TYPED
         } else {
-            typed.score(rated_low, out.first().map_or(0.0, |s| s.score))
+            usual
         };
         let literal = Suggestion { text: typed.text, score, literal: true, split: None };
         match out.iter_mut().find(|s| s.text == literal.text) {
@@ -414,6 +458,10 @@ impl Composer {
     pub fn commit(&mut self, text: &str, now: f64) {
         let mut offered = self.suggestions(10, now);
         let longer = self.completions(3, now);
+        // It was the best one together with the words after it, so it corrects nothing.
+        if self.settled.take().is_some_and(|first| first == text) {
+            put_first(&mut offered, text);
+        }
         // A capital that only starts the sentence is not part of the word. One that the user asked for is.
         let mut plain = straight(text);
         let word = as_word(&plain);

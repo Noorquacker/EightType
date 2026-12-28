@@ -165,6 +165,7 @@ fn whatever_the_fingers_do() {
     for round in 0..300 {
         let mut engine = Engine::new(if round % 50 == 49 { Default::default() } else { qwerty([540, 300, 1200][round % 3]) });
         engine.options.breaks.at_pauses = round % 2 == 0;
+        engine.options.breaks.conventional = round % 4 == 1;
         let mut now = random.part() * 100.0;
         for _ in 0..random.below(150) {
             let finger = random.below(4) as i32;

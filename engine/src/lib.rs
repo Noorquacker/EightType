@@ -7,6 +7,7 @@ pub mod accents;
 pub mod completion;
 pub mod composer;
 pub mod context;
+mod conventional;
 mod coverage;
 mod curve;
 pub mod dictionary;

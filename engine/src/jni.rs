@@ -162,6 +162,16 @@ methods! {
         breaks.pause = seconds;
         Ok(())
     }
+    "setConventional" "(JZ)V" |_env, k, on: jboolean| -> () {
+        k.composer.engine.options.breaks.conventional = on == JNI_TRUE;
+        Ok(())
+    }
+    "strokeCount" "(J)I" |_env, k| -> jint { Ok(k.composer.engine.strokes().len() as jint) }
+    // How many strokes are left for later
+    "settleWord" "(JZD)I" |_env, k, all: jboolean, now: jdouble| -> jint {
+        let settled = k.composer.settle_word(all == JNI_TRUE, now);
+        Ok(if settled { k.composer.engine.put_aside() as jint } else { 0 })
+    }
     "startsNewWord" "(JFFD)Z" |_env, k, x: jfloat, y: jfloat, time: jdouble| -> jboolean { Ok(k.starts_new_word(vec2(x, y), time).into()) }
     "startedNewWord" "(J)Z" |_env, k| -> jboolean { Ok(k.composer.engine.started_new_word().into()) }
     "firstWordDone" "(JFFD)Z" |_env, k, x: jfloat, y: jfloat, time: jdouble| -> jboolean { Ok(k.first_word_done(vec2(x, y), time).into()) }

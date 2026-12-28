@@ -135,6 +135,29 @@ public final class SwipeKeyboard implements AutoCloseable {
         setPauses(handle, on, seconds);
     }
 
+    /**
+     * Instead of pauses: a swipe after a swipe is another word, and among taps the dictionary says where words begin. The best
+     * suggestion may be several words then; see settleWord().
+     */
+    public void setConventional(boolean on) {
+        setConventional(handle, on);
+    }
+
+    /** How many strokes the word being typed has, without the fingers that are down */
+    public int strokeCount() {
+        return strokeCount(handle);
+    }
+
+    /**
+     * If the best suggestion is several words: leaves only the strokes of the first one. commit() it, and the others are there again.
+     *
+     * @param all or only the words before the last swipe, as taps after it may still turn out to be something else
+     * @return how many strokes wait for the commit(), 0 if nothing changed
+     */
+    public int settleWord(boolean all, double now) {
+        return settleWord(handle, all, now);
+    }
+
     public boolean startsNewWord(float x, float y, double time) {
         return startsNewWord(handle, x, y, time);
     }
@@ -450,6 +473,9 @@ public final class SwipeKeyboard implements AutoCloseable {
     private static native void resetSpacing(long handle);
     private static native void expectSpace(long handle);
     private static native void setPauses(long handle, boolean on, float seconds);
+    private static native void setConventional(long handle, boolean on);
+    private static native int strokeCount(long handle);
+    private static native int settleWord(long handle, boolean all, double now);
     private static native boolean startedNewWord(long handle);
     private static native boolean firstWordDone(long handle, float x, float y, double time);
     private static native float pauseNeeded(long handle);
