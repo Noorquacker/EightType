@@ -62,7 +62,7 @@
     <string name="emojify">Words to emoji</string>
     <string name="emojify_about">Like Nintype: flick down from X, and choose what takes the place of the last word</string>
     <string name="misread">Save misread swipes</string>
-    <string name="misread_about">When you correct a word, how your fingers moved and both words are kept, on this phone only, until you export or delete them. Never in private mode</string>
+    <string name="misread_about">When you correct a word, or delete it again and again, how your fingers moved and the words are kept, on this phone only, until you export or delete them. Never in private mode</string>
     <string name="misread_file">Misread swipes</string>
     <string name="misread_count">%d saved. Tap to export or delete them</string>
     <string name="misread_none">None saved</string>

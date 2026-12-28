@@ -149,7 +149,7 @@ public final class KeyboardService extends InputMethodService
         colors = new Colors(Themes.current(this, settings), settings);
         clips.setOn(settings.clipboard);
         if (!settings.misread) misreadings = null;
-        else if (misreadings == null) misreadings = new Misreadings(this);
+        else if (misreadings == null) misreadings = new Misreadings(Misreadings.file(this));
         if (misreadings != null && letters != null) misreadings.setLayout(letters, bounds, width);
     }
 
@@ -576,8 +576,10 @@ public final class KeyboardService extends InputMethodService
     }
 
     private void choose(String text) {
-        speed.finish(lettersOf(text));
-        if (recording() && !pecking) misreadings.add(typed, text, strokes, now);
+        if (recording()) {
+            if (pecking) misreadings.addOther(text, now);
+            else misreadings.add(typed, text, strokes, now);
+        }
         strokes.next();
         String pecked = pecking && typed.length > 0 ? typed[0].text : "";
         offered = typed;
@@ -1844,7 +1846,10 @@ public final class KeyboardService extends InputMethodService
         int end = before.length(), start = word ? Characters.beforeLastWord(before) : Characters.last(before);
         boolean last = word && !lastWord.isEmpty() && before.substring(start).trim().equals(lastWord);
         remove(end - start);
-        if (last && recording()) misreadings.delete(lastWord, now);
+        if (recording()) {
+            if (last) misreadings.delete(lastWord, now);
+            else if (word) misreadings.endTries();
+        }
         if (last) keyboard.deleteLast(now);
         else tellBefore();
         lastWord = "";

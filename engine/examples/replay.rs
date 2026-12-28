@@ -57,7 +57,7 @@ fn main() -> Result<()> {
     let path = std::env::args().nth(1).ok_or("which file?")?;
     let mut k = Keyboard::new(&std::fs::read_to_string(WORDS)?);
     k.composer.options.auto_capitals = false;
-    let (mut all, mut first, mut among_five) = (0, 0, 0);
+    let (mut all, mut first, mut among_five, mut erased) = (0, 0, 0, 0);
     for line in std::fs::read_to_string(path)?.lines() {
         match line.split('\t').collect::<Vec<_>>()[..] {
             ["keys", ref fields @ ..] => set_layout(&mut k, fields)?,
@@ -65,6 +65,12 @@ fn main() -> Result<()> {
                 let end = swipe(&mut k, strokes)?;
                 let found: Vec<String> = k.composer.suggestions(5, end).into_iter().map(|s| s.text).collect();
                 k.composer.engine.clear();
+                if how == "erased" {
+                    // Deleted again and again, until the user gave up. Nobody knows what it should have been.
+                    erased += 1;
+                    println!("? ({how}, was {got}): {}", found.join(", "));
+                    continue;
+                }
                 let place = found.iter().position(|w| w.to_lowercase() == meant.to_lowercase());
                 all += 1;
                 first += usize::from(place == Some(0));
@@ -75,5 +81,8 @@ fn main() -> Result<()> {
         }
     }
     println!("{first} of {all} are right now, {among_five} among the first five");
+    if erased > 0 {
+        println!("{erased} more were erased, without a word that stayed");
+    }
     Ok(())
 }
