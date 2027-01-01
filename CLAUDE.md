@@ -88,6 +88,7 @@ The debug build is a separate app (`com.nqind.noortype.debug`), so it can live n
 - On a split keyboard the engine gets to know where the keys really are. Hiding the gap from it was tried: words that one finger swipes across
   it then come out right less often (73 % instead of 88 % with a gap of three keys). `--example swipe -- --random 2000 216` simulates a gap of four keys.
 - In peck mode, nothing is changed or added to what is typed: no spaces, no curly quotes, no period for two spaces. The owner wants that from Nintype 1.
+  A letter right after a word, also a swiped one, opens that word again (`KeyboardService.reopen()`).
 - Caps lock lasts until shift is tapped or the field changes. The engine forgets it with `setTextBefore()`, so call `tellBefore()` instead.
 - A theme of the user is a setting named `theme/` and its name, with the text as the value. A new part of a theme is a line in `Theme.Part`,
   one in `Colors`, and a string; old texts get its usual value. When the drawing changes, compare pictures of the ready-made themes.

@@ -33,6 +33,7 @@ The goal: somebody who loved Nintype can switch without missing it. In order of 
 - [ ] Conventional mode: ask the owner whether it is annoying. Which word fits after which is not considered yet ("form abel" for "for mabel")
 - [ ] More symbols next to the ones that are flicked down, such as / : ; as Nintype 2 has them. The owner will look up the layout; do not guess
 - [x] What is pecked stays as it is, as in Nintype 1: no spaces, curly quotes or periods that were not typed (S&T)
+- [x] What is pecked right after a word goes on with it: "plane" swiped, then peck mode and an s, is "planes"
 
 NinType 2 features would be interesting if I could get my hands on the project. It's free now!
 

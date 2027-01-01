@@ -81,6 +81,7 @@ public final class KeyboardService extends InputMethodService
     private Suggestion[] offered = {};  // for the last word
     private String lastWord = "";  // if the cursor is behind it, maybe with a space in between
     private String touchedBefore = "", touchedAfter = "";  // the parts of the word that the cursor was put on
+    private String swiped;  // all of `before` when peck mode was entered right after a word that slide mode would put a space behind, or null
     private boolean strokesChanged, plain, secret;
     private boolean numeric;  // the field is for numbers
     // For web and mail addresses, where browsers also search: letters are pecked until the user swipes or switches that off.
@@ -444,6 +445,7 @@ public final class KeyboardService extends InputMethodService
         Characters.Word word = Characters.lastWord(before);
         touchedBefore = word == null ? "" : before.substring(word.start);
         touchedAfter = word != null && word.emoji ? "" : after.substring(0, Characters.endOfLetters(after));
+        swiped = null;
         findLine();
         show();
     }
@@ -647,6 +649,7 @@ public final class KeyboardService extends InputMethodService
         touchedAfter = "";
         before = before.substring(0, before.length() - start);
         String insert = keyboard.insertWord(before, text).insert;  // the next word gets a space
+        if (pecking) keyboard.resetSpacing();
         before = cut(before + insert);
         tellBefore();
         field.beginBatchEdit();
@@ -1592,7 +1595,7 @@ public final class KeyboardService extends InputMethodService
 
     // Pecking. The word is composed like any other, but the engine does not hear of it before it is done.
 
-    /** What is pecked stays as it is, without any spaces but the one that a word of slide mode still gets. */
+    /** What is pecked stays as it is, without any spaces: right after a word, it goes on with that. In slide mode, the next word is apart. */
     private void switchPecking() {
         if (plain) {  // say why not, until the next key
             bar.clear();
@@ -1603,15 +1606,16 @@ public final class KeyboardService extends InputMethodService
         boolean capital = capitalNext;
         finishWord();
         if (capital) shift(Shift.NEXT);
+        String apart = !pecking && keyboard.needsSpace(before, "a") ? before : null;
         if (peckFirst()) {  // only here
             setPecking(peckHere = !pecking);
-            if (!pecking) goOn();
-            show();
-            return;
+            keyboard.resetSpacing();
+        } else {
+            Settings.set(this, Settings.PECK, !pecking);  // and then onSharedPreferenceChanged()
         }
-        boolean apart = pecking || keyboard.needsSpace(before, "a");
-        Settings.set(this, Settings.PECK, !pecking);  // and then onSharedPreferenceChanged()
-        if (apart) goOn();
+        swiped = apart;
+        if (!pecking) goOn();
+        show();
     }
 
     /** Otherwise backspace would delete a whole phone number at once. */
@@ -1644,15 +1648,32 @@ public final class KeyboardService extends InputMethodService
         quote = NONE;
         if (peckFirst()) peckHere = false;
         else Settings.set(this, Settings.PECK, false);
-        if (typed.length == 0 && touchedBefore.isEmpty() && !address) goOn();
+        if (typed.length == 0 && (before.equals(swiped) || touchedBefore.isEmpty() && !address)) goOn();
         show();
     }
 
     private void peck(char letter) {
-        String word = typed.length > 0 ? typed[0].text : "";
-        boolean capital = capitalNext || keyboard.shift() == Shift.LOCK || word.isEmpty() && keyboard.shift() == Shift.NEXT;
+        boolean begun = typed.length > 0;
+        boolean capital = capitalNext || keyboard.shift() == Shift.LOCK || !begun && keyboard.shift() == Shift.NEXT;
         capitalNext = false;
+        InputConnection field = getCurrentInputConnection();
+        if (field != null) field.beginBatchEdit();
+        String word = begun ? typed[0].text : reopen(field);
         showPecked(word + (capital ? Character.toUpperCase(letter) : letter));
+        if (field != null) field.endBatchEdit();
+    }
+
+    /** The word right before the cursor is composed again, so that "plane" and an s are one word, also for the bar and the dictionary. */
+    private String reopen(InputConnection field) {
+        Characters.Word last = Characters.lastWord(before);
+        String word = last == null ? "" : before.substring(last.start);
+        // Not in the middle of a word, and digits are no part of one.
+        if (field == null || word.isEmpty() || !word.chars().allMatch(Character::isLetter) || Characters.endOfLetters(after) > 0) return "";
+        before = before.substring(0, last.start);
+        field.deleteSurroundingText(word.length(), 0);
+        tellBefore();
+        lastWord = touchedBefore = "";
+        return word;
     }
 
     private void showPecked(String word) {
